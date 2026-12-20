@@ -3,10 +3,12 @@ package com.drdisagree.glasslayer.xposed.systemui.oneui
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.view.View
+import android.view.ViewGroup
 import com.drdisagree.glasslayer.data.source.PrefKeys
 import com.drdisagree.glasslayer.xposed.hook.HookEnv
 import com.drdisagree.glasslayer.xposed.hook.hookAllAfter
 import com.drdisagree.glasslayer.xposed.systemui.GlassConfig
+import com.drdisagree.glasslayer.xposed.systemui.LockscreenClockGlass
 import com.drdisagree.glasslayer.xposed.systemui.SystemUiModule
 import com.drdisagree.glasslayer.xposed.systemui.ViewGlassUnderlay
 import java.util.WeakHashMap
@@ -23,8 +25,11 @@ object OneUiLockscreenGlass {
     private const val SHORTCUT = "${SystemUiModule.PACKAGE}.statusbar.KeyguardSecAffordanceView"
     private const val PIN_KEY = "com.android.keyguard.SecNumPadKey"
     private const val FILL = 0x33FFFFFF
+    private const val FACE_WIDGET = "${SystemUiModule.PACKAGE}.facewidget.plugin.FaceWidgetContainerWrapper"
+    private const val CLOCK_BASE = "com.samsung.android.uniform.widget.clock.AbsClockView"
 
     private val ovals = WeakHashMap<View, GradientDrawable>()
+    private val clocks = WeakHashMap<View, Boolean>()
 
     fun install(): Int {
         var hooks = 0
@@ -41,7 +46,33 @@ object OneUiLockscreenGlass {
                 ViewGlassUnderlay.attach(view, PrefKeys.BOUNCER, { GlassConfig.bouncerActive }, { GlassConfig.bouncerTint }, source = ::oval)
             }
         }
+        // The clock comes from the AOD Service plugin (its own class loader), so we can't hook its
+        // classes by name. SystemUI hands us the plugin's container here; we find the clock views
+        // in it and give them to the stock glass clock renderer.
+        hooks += HookEnv.findClass(FACE_WIDGET).hookAllAfter("initPlugin") { chain, _ ->
+            val container = chain.args.getOrNull(1) as? View ?: return@hookAllAfter
+            scanClocks(container)
+            // ponytail: rescans on every layout; a style change swaps the clock view in place.
+            container.viewTreeObserver.addOnGlobalLayoutListener { scanClocks(container) }
+        }
         return hooks
+    }
+
+    private fun scanClocks(view: View) {
+        if (isClock(view)) {
+            if (clocks.put(view, true) == null) LockscreenClockGlass.watchCustom(view)
+            return
+        }
+        if (view is ViewGroup) for (i in 0 until view.childCount) scanClocks(view.getChildAt(i))
+    }
+
+    private fun isClock(view: View): Boolean {
+        var type: Class<*>? = view.javaClass
+        while (type != null) {
+            if (type.name == CLOCK_BASE) return true
+            type = type.superclass
+        }
+        return false
     }
 
     private fun oval(view: View): Drawable {

@@ -133,7 +133,7 @@ object LockscreenClockGlass {
         }
     }
 
-    private fun watchCustom(root: View) {
+    internal fun watchCustom(root: View) {
         found.clear()
         ClockViews.collect(root, found)
         found.forEach(::watch)
