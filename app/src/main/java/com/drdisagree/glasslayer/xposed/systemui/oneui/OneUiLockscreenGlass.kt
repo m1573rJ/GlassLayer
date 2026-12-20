@@ -85,6 +85,18 @@ object OneUiLockscreenGlass {
                 if (container.width > 0) OneUiLog.once("lock.widgets") { widgetNames(container, 0).joinToString() }
             }
         }
+        // The expanded clock (tap the lock screen clock) lives in a window of its own. Watch every
+        // SystemUI window for clocks and log each window's title once, so the right one shows up.
+        hooks += HookEnv.findClass("android.view.WindowManagerGlobal").hookAllAfter("addView") { chain, _ ->
+            val root = chain.args.getOrNull(0) as? View ?: return@hookAllAfter
+            val title = (chain.args.getOrNull(1) as? android.view.WindowManager.LayoutParams)?.title?.toString() ?: "?"
+            root.viewTreeObserver.addOnGlobalLayoutListener {
+                val before = clocks.size
+                scanClocks(root)
+                if (clocks.size > before) OneUiLog.once("lock.clock.window.$title") { "root=${root.javaClass.simpleName}" }
+            }
+            OneUiLog.once("window.$title") { "root=${root.javaClass.simpleName}" }
+        }
         return hooks
     }
 
