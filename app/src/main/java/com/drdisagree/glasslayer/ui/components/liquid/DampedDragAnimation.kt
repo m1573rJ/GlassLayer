@@ -15,6 +15,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.abs
 
 class DampedDragAnimation(
@@ -82,9 +83,13 @@ class DampedDragAnimation(
             withFrameNanos { }
             if (value != targetValue) {
                 val threshold = (valueRange.endInclusive - valueRange.start) * 0.025f
-                snapshotFlow { valueAnimation.value }
-                    .filter { abs(it - valueAnimation.targetValue) < threshold }
-                    .first()
+                // If the value animation is cut short it never reaches its target, and the thumb
+                // would stay pressed and keep growing; cap the wait.
+                withTimeoutOrNull(RELEASE_WAIT_MS) {
+                    snapshotFlow { valueAnimation.value }
+                        .filter { abs(it - valueAnimation.targetValue) < threshold }
+                        .first()
+                }
             }
             launch { pressAnimation.animateTo(0f, pressSpec) }
             launch { scaleXAnimation.animateTo(initialScale, scaleXSpec) }
@@ -115,5 +120,9 @@ class DampedDragAnimation(
         velocityTracker.addPosition(SystemClock.uptimeMillis(), Offset(value, 0f))
         val target = velocityTracker.calculateVelocity().x / (valueRange.endInclusive - valueRange.start)
         animationScope.launch { velocityAnimation.animateTo(target, velocitySpec) }
+    }
+
+    private companion object {
+        const val RELEASE_WAIT_MS = 300L
     }
 }
