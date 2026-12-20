@@ -25,6 +25,7 @@ object AppModule {
     )
 
     private val started = AtomicBoolean(false)
+    private val LAUNCHER_INSTALLERS = setOf("ViewGlassUnderlay", "OneUiLauncherGlass")
 
     private val installers: List<Pair<String, () -> Int>> = listOf(
         "ViewGlassUnderlay" to ViewGlassUnderlay::install,
@@ -58,7 +59,10 @@ object AppModule {
                 HookEnv.log("Refresh failed", throwable)
             }
         }
-        installers.forEach { (name, install) ->
+        // One UI Home only gets its own targets; the generic button and card hooks were glassing its
+        // toasts and search frame.
+        val launcher = info?.packageName == com.drdisagree.glasslayer.xposed.systemui.oneui.OneUiLauncherGlass.PACKAGE
+        installers.filter { !launcher || it.first in LAUNCHER_INSTALLERS }.forEach { (name, install) ->
             try {
                 HookEnv.owner = name
                 val hooks = install()

@@ -40,26 +40,45 @@ internal object OneUiNowBarGlass {
         val active = GlassConfig.mediaActive
         fadeGradient(card, if (active) 0f else 1f)
         // The olive is a CardView child's card colour, tinted from the album art.
-        (0 until card.childCount).map(card::getChildAt).filter { active && it.javaClass.simpleName == "CardView" }.forEach { inner ->
+        if (active) {
+            clearCards(card)
+            val shape = shape(card)
+            if (card.background !== shape) card.background = shape
+            if (card.backgroundTintList != null) card.backgroundTintList = null
+        }
+        if (!attached.add(card)) return
+        // Samsung repaints the card from each new album art after we clear it, so clear it again
+        // right before every frame (one reflective call per frame, lock screen only).
+        card.viewTreeObserver.addOnPreDrawListener {
+            if (GlassConfig.mediaActive) clearCards(card)
+            true
+        }
+        OneUiLog.once("lock.nowbar.tree") { tree(card, 0).joinToString() }
+        card.setWillNotDraw(false)
+        ViewGlassUnderlay.attach(card, PrefKeys.MEDIA, { GlassConfig.mediaActive }, { 1f }, source = { v ->
+            OneUiLog.once("lock.nowbar.draw") { "${v.width}x${v.height} hw=${v.isHardwareAccelerated} layer=${v.layerType}" }
+            shape(v)
+        })
+    }
+
+    private fun tree(view: View, depth: Int): List<String> {
+        val own = listOf("${"-".repeat(depth)}${view.javaClass.simpleName}")
+        if (view !is ViewGroup || depth >= 4) return own
+        return own + (0 until view.childCount).flatMap { tree(view.getChildAt(it), depth + 1) }
+    }
+
+    private fun clearCards(card: ViewGroup) {
+        (0 until card.childCount).map(card::getChildAt).filter { it.javaClass.simpleName == "CardView" }.forEach { inner ->
+            val current = runCatching {
+                (inner.javaClass.getMethod("getCardBackgroundColor").invoke(inner) as? android.content.res.ColorStateList)?.defaultColor
+            }.getOrNull()
+            if (current == android.graphics.Color.TRANSPARENT) return@forEach
             val result = runCatching {
                 inner.javaClass.getMethod("setCardBackgroundColor", Int::class.javaPrimitiveType)
                     .invoke(inner, android.graphics.Color.TRANSPARENT)
             }
             OneUiLog.once("lock.nowbar.card") { "cleared=${result.isSuccess} err=${result.exceptionOrNull()?.javaClass?.simpleName} bg=${inner.background?.javaClass?.simpleName}" }
         }
-        // The olive fill is the card's own background, tinted from the album art; it sits over the
-        // glass, so make it our light capsule (Samsung re-tints it, so check on every scan).
-        if (active) {
-            val shape = shape(card)
-            if (card.background !== shape) card.background = shape
-            if (card.backgroundTintList != null) card.backgroundTintList = null
-        }
-        if (!attached.add(card)) return
-        card.setWillNotDraw(false)
-        ViewGlassUnderlay.attach(card, PrefKeys.MEDIA, { GlassConfig.mediaActive }, { 1f }, source = { v ->
-            OneUiLog.once("lock.nowbar.draw") { "${v.width}x${v.height} hw=${v.isHardwareAccelerated} layer=${v.layerType}" }
-            shape(v)
-        })
     }
 
     private fun fadeGradient(view: View, alpha: Float) {

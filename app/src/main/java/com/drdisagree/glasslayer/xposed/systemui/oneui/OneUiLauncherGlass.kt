@@ -21,7 +21,7 @@ object OneUiLauncherGlass {
     // Ids from the One UI Home APK: the top-right button is "more_icon_button"; Recents has
     // "clear_all"; the drawer search box is "app_search_edit_text_container".
     private const val SEARCH_PILL = "app_search_edit_text_container"
-    private val BUTTONS = setOf("more_icon_button", "clear_all")
+    private val BUTTONS = setOf("more_icon_button", "clear_all", "moreoption")
     private const val FOLDER_COLOR = "colorbackground"
     private const val FOLDER_BLUR = "blur_background"
     private const val FOLDER_STROKE = "stroke_background"
