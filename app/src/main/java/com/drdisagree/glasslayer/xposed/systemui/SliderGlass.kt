@@ -106,6 +106,7 @@ object SliderGlass {
     }
 
     private fun drawSeslSeekBar(view: View, canvas: Canvas) {
+        com.drdisagree.glasslayer.xposed.systemui.oneui.OneUiLog.once("settings.slider")
         val min = view.call("getMin") as? Int ?: 0
         val max = view.call("getMax") as? Int ?: 100
         val progress = view.call("getProgress") as? Int ?: 0

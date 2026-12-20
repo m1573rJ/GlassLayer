@@ -22,7 +22,9 @@ object OneUiPowerMenuGlass {
     private const val ITEM_VIEW = "com.samsung.android.globalactions.presentation.view.GlobalActionsContentItemView"
 
     fun install(): Int = HookEnv.findClass(ITEM_VIEW).hookAllAfter("setViewAttrs") { chain, _ ->
-        val icon = (chain.args.firstOrNull() as? View)?.let(::iconOf) ?: return@hookAllAfter
+        val icon = (chain.args.firstOrNull() as? View)?.let(::iconOf)
+        OneUiLog.once("power.item") { "icon=${icon?.javaClass?.name} layer=${icon?.layerType}" }
+        if (icon == null) return@hookAllAfter
         // ponytail: custom icons are drawn on a software layer, where the glass shader can't run; leave them flat.
         if (icon.layerType == View.LAYER_TYPE_SOFTWARE) return@hookAllAfter
         ViewGlassUnderlay.attach(icon, PrefKeys.POWER_MENU, { GlassConfig.powerMenuActive }, { GlassConfig.powerMenuTint })

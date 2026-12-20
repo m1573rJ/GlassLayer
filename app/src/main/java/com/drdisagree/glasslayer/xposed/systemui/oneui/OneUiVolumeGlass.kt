@@ -41,7 +41,8 @@ object OneUiVolumeGlass {
         hooks += HookEnv.findClass(EXPAND_VIEW).hookAllAfter("onFinishInflate") { chain, _ ->
             val expand = chain.thisObject as? View ?: return@hookAllAfter
             val card = listOfNotNull(expand, expand.field(EXPAND_CONTENTS_FIELD) as? View).firstOrNull { it.background != null }
-                ?: return@hookAllAfter
+            OneUiLog.once("volume.expand") { "card=${card?.javaClass?.name} bg=${card?.background?.javaClass?.name}" }
+            if (card == null) return@hookAllAfter
             cards.add(card)
             attachCard(card)
         }
@@ -74,6 +75,7 @@ object OneUiVolumeGlass {
 
     private fun attach(pill: View) {
         if (pill.background == null) return
+        OneUiLog.once("volume.pill") { "bg=${pill.background.javaClass.name}" }
         val ref = WeakReference(pill)
         ViewGlassUnderlay.attach(
             pill,

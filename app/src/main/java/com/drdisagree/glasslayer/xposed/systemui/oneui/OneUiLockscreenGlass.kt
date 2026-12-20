@@ -35,6 +35,7 @@ object OneUiLockscreenGlass {
         var hooks = 0
         hooks += HookEnv.findClass(SHORTCUT).hookAllAfter("onLayout") { chain, _ ->
             val view = chain.thisObject as? View ?: return@hookAllAfter
+            OneUiLog.once("lock.shortcut")
             ViewGlassUnderlay.attach(
                 view, PrefKeys.LOCKSCREEN_SHORTCUTS, { GlassConfig.lockscreenShortcutsActive }, { GlassConfig.lockscreenShortcutTint },
                 source = ::oval
@@ -43,6 +44,7 @@ object OneUiLockscreenGlass {
         listOf("onLayout", "updateViewStyle").forEach { method ->
             hooks += HookEnv.findClass(PIN_KEY).hookAllAfter(method) { chain, _ ->
                 val view = chain.thisObject as? View ?: return@hookAllAfter
+                OneUiLog.once("lock.pin") { "via=$method" }
                 ViewGlassUnderlay.attach(view, PrefKeys.BOUNCER, { GlassConfig.bouncerActive }, { GlassConfig.bouncerTint }, source = ::oval)
             }
         }
@@ -51,7 +53,10 @@ object OneUiLockscreenGlass {
         // in it and give them to the stock glass clock renderer.
         hooks += HookEnv.findClass(FACE_WIDGET).hookAllAfter("initPlugin") { chain, _ ->
             val container = chain.args.getOrNull(1) as? View ?: return@hookAllAfter
+            OneUiLog.once("lock.facewidget") { "container=${container.javaClass.name}" }
             scanClocks(container)
+            // No AbsClockView in this style: let the stock clock detector pick digit views itself.
+            if (clocks.isEmpty()) LockscreenClockGlass.watchCustom(container)
             // ponytail: rescans on every layout; a style change swaps the clock view in place.
             container.viewTreeObserver.addOnGlobalLayoutListener { scanClocks(container) }
         }
@@ -60,7 +65,10 @@ object OneUiLockscreenGlass {
 
     private fun scanClocks(view: View) {
         if (isClock(view)) {
-            if (clocks.put(view, true) == null) LockscreenClockGlass.watchCustom(view)
+            if (clocks.put(view, true) == null) {
+                OneUiLog.once("lock.clock") { "view=${view.javaClass.name}" }
+                LockscreenClockGlass.watchCustom(view)
+            }
             return
         }
         if (view is ViewGroup) for (i in 0 until view.childCount) scanClocks(view.getChildAt(i))

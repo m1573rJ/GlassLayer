@@ -125,6 +125,7 @@ object SwitchGlass {
     private fun withoutSeslTrack(view: View, stock: () -> Any?): Any? {
         val names = listOf("mTrackDrawable", "mTrackOnDrawable", "mTrackOffDrawable", "mThumbDrawable")
         if (view.field("mTrackOnDrawable") == null) return stock()
+        com.drdisagree.glasslayer.xposed.systemui.oneui.OneUiLog.once("settings.switch")
         val saved = names.map { view.field(it) }
         names.forEach { view.setField(it, ColorDrawable(Color.TRANSPARENT)) }
         return try {

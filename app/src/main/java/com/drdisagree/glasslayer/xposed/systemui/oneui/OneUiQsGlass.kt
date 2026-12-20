@@ -43,6 +43,7 @@ object OneUiQsGlass {
         TILE("$UI.tiles.IconTextTileBackgroundKt", Regex("IconTextTileBackground"), PrefKeys.TILES),
         ROUND("$UI.tiles.RoundIconKt", Regex("RoundIcon-.*"), PrefKeys.TILES),
         FOLDER("$UI.folder.QuickTileFolderSceneMainKt", Regex("QuickTileFolderSceneMain"), PrefKeys.TILES),
+        DRAWER("$UI.tiles.QuickTileDrawerKt", Regex("QuickTileDrawer"), PrefKeys.TILES),
         BAR("$UI.tiles.BidirectionalBarKt", Regex("BidirectionalBar-.*"), PrefKeys.BRIGHTNESS),
         MEDIA("$UI.media.components.MediaPlayerPageKt", Regex("MediaPlayerPage-.*"), PrefKeys.MEDIA),
         DETAIL("$UI.details.PopupDetailSceneKt", Regex("DetailBG-.*"), PrefKeys.DIALOGS),
@@ -50,14 +51,14 @@ object OneUiQsGlass {
 
         val active: Boolean
             get() = when (this) {
-                TILE, ROUND, FOLDER -> GlassConfig.tilesActive
+                TILE, ROUND, FOLDER, DRAWER -> GlassConfig.tilesActive
                 BAR -> GlassConfig.brightnessActive
                 MEDIA -> GlassConfig.mediaActive
                 DETAIL, MENU -> GlassConfig.dialogsActive
             }
 
         fun tint(argb: Int): Float = when (this) {
-            TILE, FOLDER -> GlassConfig.tileTint
+            TILE, FOLDER, DRAWER -> GlassConfig.tileTint
             ROUND -> if (isSaturated(argb)) GlassConfig.activeTileTint else GlassConfig.tileTint
             BAR -> GlassConfig.brightnessTint
             MEDIA -> GlassConfig.mediaTint
@@ -142,8 +143,10 @@ object OneUiQsGlass {
             else -> Unit
         }
         // A rectangle background sits inside a rounded clip: the glass takes the clip's shape.
-        val glassShape = (if (shape == null || shape === rectangleShape) frame.clipShape else shape) ?: return false
+        val glassShape = (if (shape == null || shape === rectangleShape) frame.clipShape else shape)
+            ?: return false.also { OneUiLog.once("qs.${frame.scope}.noshape") }
         frame.consumed = true
+        OneUiLog.once("qs.${frame.scope}")
 
         val scope = frame.scope
         val drawer = ComposeModifiers.proxy("OneUiQsGlass.$scope") { drawScope ->
