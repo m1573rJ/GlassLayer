@@ -81,6 +81,7 @@ object OneUiLockscreenGlass {
                 // so look across the whole keyguard window.
                 scanClocks(container.rootView)
                 OneUiNowBarGlass.scan(container.rootView)
+                OneUiComplicationGlass.scan(container)
                 // Diagnostic for the moon/weather widgets: what the face widget area is made of.
                 if (container.width > 0) OneUiLog.once("lock.widgets") { widgetNames(container, 0).joinToString() }
             }
