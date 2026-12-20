@@ -24,6 +24,7 @@ object OneUiPowerMenuGlass {
         val root = chain.args.firstOrNull() as? View ?: chain.thisObject as? View
         val icon = root?.let(::iconOf) ?: (chain.thisObject as? View)?.let(::iconOf)
         OneUiLog.once("power.item") { "icon=${icon?.javaClass?.name} bg=${icon?.background?.javaClass?.name} img=${icon?.drawable?.javaClass?.simpleName} layer=${icon?.layerType}" }
+        OneUiLog.once("power.tree") { root?.let { tree(it, 0).joinToString() } ?: "none" }
         if (!GlassConfig.powerMenuActive) return@hookAllAfter
         // Same clear glass as the drawer search (refracts the wallpaper): a faint neutral plate so
         // the opaque glyph or label stands out on it. Samsung's colour is neutralised to white.
@@ -36,6 +37,12 @@ object OneUiPowerMenuGlass {
     }
 
     private const val PLATE_ALPHA = 64
+
+    private fun tree(view: View, depth: Int): List<String> {
+        val own = listOf("${"-".repeat(depth)}${view.javaClass.simpleName}:${view.background?.javaClass?.simpleName}")
+        if (view !is ViewGroup || depth >= 4) return own
+        return own + (0 until view.childCount).flatMap { tree(view.getChildAt(it), depth + 1) }
+    }
 
     private fun withAnyBackground(view: View): View? {
         if (view.background != null) return view

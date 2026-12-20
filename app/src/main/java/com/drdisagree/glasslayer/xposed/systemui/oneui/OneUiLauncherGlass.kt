@@ -33,7 +33,6 @@ object OneUiLauncherGlass {
     private val watched = Collections.newSetFromMap(WeakHashMap<View, Boolean>())
     private val glassed = Collections.newSetFromMap(WeakHashMap<View, Boolean>())
     private val clear = Collections.newSetFromMap(WeakHashMap<View, Boolean>())
-    private val ICON_VIEWS = setOf("IconViewImpl", "FolderIconViewImpl")
     private val shapes = WeakHashMap<View, GradientDrawable>()
 
     fun install(): Int {
@@ -63,7 +62,8 @@ object OneUiLauncherGlass {
             if (id == FOLDER_COLOR) view.alpha = if (GlassConfig.buttonsActive) 0f else 1f
             if (id == FOLDER_BLUR) glass(view, folderRadius(view))
         }
-        if (view.javaClass.simpleName in ICON_VIEWS && view.isShown && view.width > 0) clearGlass(view)
+        // ponytail: app icons left out; One UI resets their render effect (no glass showed) and the
+        // per-icon work made scrolling lag. Revisit with a launcher-side hook if wanted.
         if (view is ViewGroup) for (i in 0 until view.childCount) scan(view.getChildAt(i))
     }
 
