@@ -1,6 +1,7 @@
 package com.drdisagree.glasslayer.domain.model
 
 enum class GlassLevel(val min: Float = 0f, val max: Float = 100f, val unit: LevelUnit = LevelUnit.PERCENT) {
+    GLOBAL_TINT(0f, 200f),
     TILE_TINT,
     ACTIVE_TILE_TINT,
     FOOTER_TINT,

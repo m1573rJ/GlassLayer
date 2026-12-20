@@ -50,6 +50,7 @@ object GlassPrefMapper {
     }
 
     fun key(level: GlassLevel): String = when (level) {
+        GlassLevel.GLOBAL_TINT -> PrefKeys.GLOBAL_TINT
         GlassLevel.TILE_TINT -> PrefKeys.TILE_TINT
         GlassLevel.ACTIVE_TILE_TINT -> PrefKeys.ACTIVE_TILE_TINT
         GlassLevel.FOOTER_TINT -> PrefKeys.FOOTER_TINT
@@ -104,6 +105,7 @@ object GlassPrefMapper {
     }
 
     fun default(level: GlassLevel): Float = when (level) {
+        GlassLevel.GLOBAL_TINT -> PrefKeys.DEFAULT_GLOBAL_TINT
         GlassLevel.TILE_TINT -> PrefKeys.DEFAULT_TILE_TINT
         GlassLevel.ACTIVE_TILE_TINT -> PrefKeys.DEFAULT_ACTIVE_TILE_TINT
         GlassLevel.FOOTER_TINT -> PrefKeys.DEFAULT_FOOTER_TINT

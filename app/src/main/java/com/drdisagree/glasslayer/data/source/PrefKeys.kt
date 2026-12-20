@@ -11,6 +11,7 @@ object PrefKeys {
     const val BATTERY_SAVER_BACKGROUND = "battery_saver_background"
     const val ONBOARDING_DONE = "onboarding_done"
     const val TILES = "tiles"
+    const val GLOBAL_TINT = "global_tint"
     const val FOOTER = "footer"
     const val BRIGHTNESS = "brightness"
     const val MEDIA = "media"
@@ -143,6 +144,7 @@ object PrefKeys {
     const val DEFAULT_ACTIVE_BRIGHTNESS_TINT = 65f
     const val DEFAULT_MEDIA_TINT = 60f
     const val DEFAULT_BACKGROUND_DIM = 40f
+    const val DEFAULT_GLOBAL_TINT = 100f
     const val DEFAULT_BACKGROUND_BLUR = 40f
     const val DEFAULT_NOTIFICATION_TINT = 55f
     const val DEFAULT_NOTIFICATION_FOOTER_TINT = 30f

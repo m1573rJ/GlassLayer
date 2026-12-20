@@ -7,6 +7,7 @@ import com.drdisagree.glasslayer.domain.model.StyleParam
 
 @StringRes
 internal fun levelLabel(level: GlassLevel): Int = when (level) {
+    GlassLevel.GLOBAL_TINT -> R.string.level_global_tint
     GlassLevel.TILE_TINT -> R.string.level_tile_tint
     GlassLevel.ACTIVE_TILE_TINT -> R.string.level_active_tile_tint
     GlassLevel.FOOTER_TINT -> R.string.level_footer_tint
