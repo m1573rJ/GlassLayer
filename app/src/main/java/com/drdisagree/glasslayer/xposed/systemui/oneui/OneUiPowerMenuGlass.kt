@@ -24,8 +24,10 @@ object OneUiPowerMenuGlass {
     private const val ITEM_VIEW = "com.samsung.android.globalactions.presentation.view.GlobalActionsContentItemView"
 
     fun install(): Int = HookEnv.findClass(ITEM_VIEW).hookAllAfter("setViewAttrs") { chain, _ ->
-        val icon = (chain.args.firstOrNull() as? View)?.let(::iconOf)
-        OneUiLog.once("power.item") { "icon=${icon?.javaClass?.name} bg=${icon?.background?.javaClass?.name} layer=${icon?.layerType}" }
+        // The report showed nothing under the first argument; search the item view itself.
+        val root = chain.args.firstOrNull() as? View ?: chain.thisObject as? View
+        val icon = root?.let(::iconOf) ?: (chain.thisObject as? View)?.let(::iconOf)
+        OneUiLog.once("power.item") { "icon=${icon?.javaClass?.name} bg=${icon?.background?.javaClass?.name} img=${icon?.drawable?.javaClass?.simpleName} layer=${icon?.layerType}" }
         if (icon == null) return@hookAllAfter
         // ponytail: custom icons are drawn on a software layer, where the glass shader can't run; leave them flat.
         if (icon.layerType == View.LAYER_TYPE_SOFTWARE) return@hookAllAfter
@@ -33,6 +35,9 @@ object OneUiPowerMenuGlass {
         if (GlassConfig.powerMenuActive && SolidShapes.of(icon.background) == null) {
             icon.background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(FILL) }
         }
+        // Glass without Samsung's colours: the coloured circle is the bottom layer of the icon.
+        if (GlassConfig.powerMenuActive) (icon.drawable?.mutate() as? android.graphics.drawable.LayerDrawable)
+            ?.takeIf { it.numberOfLayers > 1 }?.getDrawable(0)?.alpha = 0
         ViewGlassUnderlay.attach(icon, PrefKeys.POWER_MENU, { GlassConfig.powerMenuActive }, { GlassConfig.powerMenuTint })
     }
 

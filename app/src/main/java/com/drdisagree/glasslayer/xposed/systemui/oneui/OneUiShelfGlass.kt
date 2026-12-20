@@ -32,6 +32,11 @@ object OneUiShelfGlass {
             val button = if (id == 0) null else shelf.findViewById<View>(id)
             OneUiLog.once("shelf.$name") { "view=${button?.javaClass?.name} bg=${button?.background?.javaClass?.name}" }
             button?.addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ -> glass(v) }
+            // Samsung swaps the pill back without a layout pass; recheck before each frame.
+            button?.viewTreeObserver?.addOnPreDrawListener {
+                glass(button)
+                true
+            }
         }
     }
 
