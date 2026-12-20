@@ -11,6 +11,7 @@ import com.drdisagree.glasslayer.xposed.systemui.oneui.OneUiLockscreenGlass
 import com.drdisagree.glasslayer.xposed.systemui.oneui.OneUiPowerMenuGlass
 import com.drdisagree.glasslayer.xposed.systemui.oneui.OneUiQsGlass
 import com.drdisagree.glasslayer.xposed.systemui.oneui.OneUiMediaGlass
+import com.drdisagree.glasslayer.xposed.systemui.oneui.OneUiShelfGlass
 import com.drdisagree.glasslayer.xposed.systemui.oneui.OneUiVolumeGlass
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -54,7 +55,8 @@ object SystemUiModule {
         "OneUiPowerMenuGlass" to OneUiPowerMenuGlass::install,
         "OneUiLockscreenGlass" to OneUiLockscreenGlass::install,
         "OneUiHeaderGlass" to OneUiHeaderGlass::install,
-        "OneUiMediaGlass" to OneUiMediaGlass::install
+        "OneUiMediaGlass" to OneUiMediaGlass::install,
+        "OneUiShelfGlass" to OneUiShelfGlass::install
     )
 
     private val refreshers: List<() -> Unit> = listOf(

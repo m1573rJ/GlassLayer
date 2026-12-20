@@ -68,7 +68,10 @@ object OneUiLockscreenGlass {
             // No AbsClockView in this style: let the stock clock detector pick digit views itself.
             if (clocks.isEmpty()) LockscreenClockGlass.watchCustom(container)
             // ponytail: rescans on every layout; a style change swaps the clock view in place.
-            container.viewTreeObserver.addOnGlobalLayoutListener { scanClocks(container) }
+            container.viewTreeObserver.addOnGlobalLayoutListener {
+                scanClocks(container)
+                OneUiNowBarGlass.scan(container.rootView)
+            }
         }
         return hooks
     }
