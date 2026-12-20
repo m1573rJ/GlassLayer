@@ -30,5 +30,7 @@ internal fun modLabel(name: String): Int? = when (name) {
     "ButtonGlass" -> R.string.page_buttons_title
     "StatusBarChipGlass" -> R.string.page_status_bar_chips_title
     "TransitionGlass" -> R.string.page_transitions_title
+    "OneUiQsGlass" -> R.string.mod_report_oneui_qs
+    "OneUiVolumeGlass" -> R.string.mod_report_oneui_volume
     else -> null
 }

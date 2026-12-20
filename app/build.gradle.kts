@@ -19,7 +19,7 @@ android {
         minSdk = 36
         targetSdk = 37
         versionCode = 8
-        versionName = "1.4.0"
+        versionName = "1.4.0-oneui"
     }
 
     val keystorePropertiesFile = rootProject.file("keystore.properties")
