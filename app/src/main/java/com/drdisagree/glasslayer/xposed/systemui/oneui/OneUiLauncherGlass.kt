@@ -69,6 +69,7 @@ object OneUiLauncherGlass {
 
     private fun clearGlass(view: View) {
         if (!clear.add(view)) return
+        OneUiLog.once("launcher.clear.${view.javaClass.simpleName}") { "${view.width}x${view.height} layer=${view.layerType} hw=${view.isHardwareAccelerated}" }
         LockscreenClockGlass.watch(view)
     }
 

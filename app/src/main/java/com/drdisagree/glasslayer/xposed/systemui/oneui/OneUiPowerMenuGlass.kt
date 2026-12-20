@@ -1,15 +1,11 @@
 package com.drdisagree.glasslayer.xposed.systemui.oneui
 
-import android.graphics.drawable.GradientDrawable
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
-import com.drdisagree.glasslayer.data.source.PrefKeys
 import com.drdisagree.glasslayer.xposed.hook.HookEnv
 import com.drdisagree.glasslayer.xposed.hook.hookAllAfter
 import com.drdisagree.glasslayer.xposed.systemui.GlassConfig
-import com.drdisagree.glasslayer.xposed.systemui.SolidShapes
-import com.drdisagree.glasslayer.xposed.systemui.ViewGlassUnderlay
 
 /**
  * Liquid glass for the One UI power menu.
@@ -28,20 +24,26 @@ object OneUiPowerMenuGlass {
         val root = chain.args.firstOrNull() as? View ?: chain.thisObject as? View
         val icon = root?.let(::iconOf) ?: (chain.thisObject as? View)?.let(::iconOf)
         OneUiLog.once("power.item") { "icon=${icon?.javaClass?.name} bg=${icon?.background?.javaClass?.name} img=${icon?.drawable?.javaClass?.simpleName} layer=${icon?.layerType}" }
-        if (icon == null) return@hookAllAfter
-        // ponytail: custom icons are drawn on a software layer, where the glass shader can't run; leave them flat.
-        if (icon.layerType == View.LAYER_TYPE_SOFTWARE) return@hookAllAfter
-        // Samsung's circle is not a plain shape (or sits on the parent), so it would hide the glass, as on the PIN keys.
-        if (GlassConfig.powerMenuActive && SolidShapes.of(icon.background) == null) {
-            icon.background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(FILL) }
-        }
-        // Glass without Samsung's colours: the coloured circle is the bottom layer of the icon.
-        if (GlassConfig.powerMenuActive) (icon.drawable?.mutate() as? android.graphics.drawable.LayerDrawable)
-            ?.takeIf { it.numberOfLayers > 1 }?.getDrawable(0)?.alpha = 0
-        ViewGlassUnderlay.attach(icon, PrefKeys.POWER_MENU, { GlassConfig.powerMenuActive }, { GlassConfig.powerMenuTint })
+        if (!GlassConfig.powerMenuActive) return@hookAllAfter
+        // Same clear glass as the drawer search (refracts the wallpaper): a faint neutral plate so
+        // the opaque glyph or label stands out on it. Samsung's colour is neutralised to white.
+        val target = icon ?: root?.let(::withAnyBackground) ?: return@hookAllAfter
+        val plate = (icon?.drawable?.mutate() as? android.graphics.drawable.LayerDrawable)
+            ?.takeIf { it.numberOfLayers > 1 }?.getDrawable(0) ?: target.background?.mutate()
+        plate?.colorFilter = android.graphics.PorterDuffColorFilter(android.graphics.Color.WHITE, android.graphics.PorterDuff.Mode.SRC_IN)
+        plate?.alpha = PLATE_ALPHA
+        com.drdisagree.glasslayer.xposed.systemui.LockscreenClockGlass.watch(target)
     }
 
-    private const val FILL = 0x33FFFFFF
+    private const val PLATE_ALPHA = 64
+
+    private fun withAnyBackground(view: View): View? {
+        if (view.background != null) return view
+        if (view !is ViewGroup) return null
+        for (i in 0 until view.childCount) withAnyBackground(view.getChildAt(i))?.let { return it }
+        return null
+    }
+
 
     // The action icon: the ImageView with a background, else the first ImageView.
     private fun iconOf(view: View): ImageView? = withBackground(view) ?: firstImage(view)
