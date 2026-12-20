@@ -79,6 +79,8 @@ object OneUiLockscreenGlass {
             container.viewTreeObserver.addOnGlobalLayoutListener {
                 scanClocks(container)
                 OneUiNowBarGlass.scan(container.rootView)
+                // Diagnostic for the moon/weather widgets: what the face widget area is made of.
+                if (container.width > 0) OneUiLog.once("lock.widgets") { widgetNames(container, 0).joinToString() }
             }
         }
         return hooks
@@ -139,6 +141,12 @@ object OneUiLockscreenGlass {
         OneUiLog.once("lock.clock.scan") {
             "found=${found.size} texts=" + texts.take(8).joinToString { "${it.javaClass.simpleName}:'${it.text}'" }
         }
+    }
+
+    private fun widgetNames(view: View, depth: Int): List<String> {
+        val own = listOf("${"-".repeat(depth)}${view.javaClass.simpleName}")
+        if (view !is ViewGroup || depth >= 4) return own
+        return own + (0 until view.childCount).flatMap { widgetNames(view.getChildAt(it), depth + 1) }
     }
 
     private fun timeAreaOf(view: View): View? = byName(view, TIME_AREA)

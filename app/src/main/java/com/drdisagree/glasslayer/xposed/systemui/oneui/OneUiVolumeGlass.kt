@@ -66,6 +66,7 @@ object OneUiVolumeGlass {
     }
 
     private fun attachCard(card: View) {
+        if (GlassConfig.volumePanelActive) card.post { dropSamsungBlur(card) }
         // Samsung shows the frosted blur layer again on every open, so empty it rather than hide it.
         (byName(card, BLUR_ID) as? android.widget.ImageView)?.let { blur ->
             val active = GlassConfig.volumePanelActive
@@ -96,5 +97,24 @@ object OneUiVolumeGlass {
             { GlassConfig.volumeActive && ref.get()?.background != null },
             { GlassConfig.volumeTint }
         )
+    }
+
+    // The grey frost is Samsung's own blur: view blur (SemBlurInfo) on the card or its parents, or a
+    // window blur behind the panel. Turn both off so only our glass is left.
+    private fun dropSamsungBlur(card: View) {
+        val blurInfo = runCatching { Class.forName("android.view.SemBlurInfo") }.getOrNull()
+        var view: View? = card
+        while (view != null) {
+            if (blurInfo != null) runCatching { view.javaClass.getMethod("semSetBlurInfo", blurInfo).invoke(view, null) }
+            view = view.parent as? View
+        }
+        val root = card.rootView
+        val lp = root.layoutParams as? android.view.WindowManager.LayoutParams ?: return
+        val blurred = lp.flags and android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND != 0 || lp.blurBehindRadius > 0
+        OneUiLog.once("volume.blur") { "windowBlur=$blurred radius=${lp.blurBehindRadius} rootBg=${root.background?.javaClass?.simpleName}" }
+        if (!blurred) return
+        lp.flags = lp.flags and android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND.inv()
+        lp.blurBehindRadius = 0
+        runCatching { root.context.getSystemService(android.view.WindowManager::class.java).updateViewLayout(root, lp) }
     }
 }
