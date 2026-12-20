@@ -15,7 +15,8 @@ internal object ClockWallpaper {
         com.drdisagree.glasslayer.xposed.systemui.oneui.OneUiLog.once("clock.wallpaper") {
             "which=$which live=${manager.getWallpaperInfo(which) != null} file=${runCatching { manager.getWallpaperFile(which) != null }.getOrNull()} tracked=${LockWallpaperTracker.source != null}"
         }
-        if (manager.getWallpaperInfo(which) != null) return null
+        // One UI reports its lock screen service as a live wallpaper even for a still image; trust the file when there is one.
+        if (manager.getWallpaperInfo(which) != null && runCatching { manager.getWallpaperFile(which) }.getOrNull() == null) return null
         val tracked = LockWallpaperTracker.source
         val placement = LockWallpaperTracker.placement
         if (tracked != null && placement != null) return ClockBlur.apply(tracked, request.blurPx, placement.width())

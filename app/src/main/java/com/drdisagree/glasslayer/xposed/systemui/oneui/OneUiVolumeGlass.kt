@@ -66,7 +66,12 @@ object OneUiVolumeGlass {
     }
 
     private fun attachCard(card: View) {
-        byName(card, BLUR_ID)?.visibility = if (GlassConfig.volumePanelActive) View.INVISIBLE else View.VISIBLE
+        // Samsung shows the frosted blur layer again on every open, so empty it rather than hide it.
+        (byName(card, BLUR_ID) as? android.widget.ImageView)?.let { blur ->
+            val active = GlassConfig.volumePanelActive
+            blur.imageAlpha = if (active) 0 else 255
+            blur.background?.alpha = if (active) 0 else 255
+        }
         ViewGlassUnderlay.attach(card, PrefKeys.VOLUME_PANEL, { GlassConfig.volumePanelActive }, { GlassConfig.volumePanelTint })
     }
 
