@@ -24,10 +24,18 @@ internal object OneUiComplicationGlass {
     fun scan(view: View) {
         if (view.javaClass.simpleName == CONTAINER && view is ViewGroup) {
             OneUiLog.once("lock.complication") { names(view, 0).joinToString() }
-            for (i in 0 until view.childCount) glass(view.getChildAt(i))
+            // Each item is a wide grid cell; only its icon (the moon) should get the plate.
+            for (i in 0 until view.childCount) iconOf(view.getChildAt(i))?.let(::glass)
             return
         }
         if (view is ViewGroup) for (i in 0 until view.childCount) scan(view.getChildAt(i))
+    }
+
+    private fun iconOf(view: View): View? {
+        if (view is android.widget.ImageView) return view
+        if (view !is ViewGroup) return null
+        for (i in 0 until view.childCount) iconOf(view.getChildAt(i))?.let { return it }
+        return null
     }
 
     private fun glass(item: View) {

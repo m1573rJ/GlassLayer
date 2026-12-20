@@ -19,10 +19,9 @@ import java.util.WeakHashMap
 object OneUiLauncherGlass {
 
     const val PACKAGE = "com.sec.android.app.launcher"
-    // Ids from the One UI Home APK: the drawer search pill is "backgroundContainer" inside
-    // "app_search_wrapper"; the top-right button is "more_icon_button"; Recents has "clear_all".
-    private const val SEARCH_PARENT = "app_search_wrapper"
-    private const val SEARCH_BG = "backgroundcontainer"
+    // Ids from the One UI Home APK: the top-right button is "more_icon_button"; Recents has
+    // "clear_all"; the drawer search box is "app_search_edit_text_container".
+    private const val SEARCH_PILL = "app_search_edit_text_container"
     private val BUTTONS = setOf("more_icon_button", "clear_all")
     private const val FILL = 0x33808080
 
@@ -43,7 +42,12 @@ object OneUiLauncherGlass {
     private fun scan(view: View) {
         if (view.isShown && view.width > 0) {
             val id = idName(view)
-            if (id in BUTTONS || (id == SEARCH_BG && idName(view.parent as? View ?: view) == SEARCH_PARENT)) glass(view)
+            if (id?.contains("search") == true) OneUiLog.once("launcher.id.$id") {
+                "${view.javaClass.simpleName} ${view.width}x${view.height} bg=${view.background?.javaClass?.simpleName}"
+            }
+            // The drawer's visible pill: the search box itself. backgroundContainer is a hidden
+            // full-width layer shown while searching, so it is left alone.
+            if (id in BUTTONS || id == SEARCH_PILL) glass(view)
         }
         if (view is ViewGroup) for (i in 0 until view.childCount) scan(view.getChildAt(i))
     }

@@ -31,7 +31,6 @@ object OneUiLockscreenGlass {
     private const val CLOCK_BASE = "com.samsung.android.uniform.widget.clock.AbsClockView"
     private const val TIME_AREA = "common_time_area"
     private val SIDE_KEYS = listOf("delete_button", "emergency_call_button_flex")
-    private const val DATE_BLOCK = "common_time_date_container"
     private const val ENTER_KEY = "key_enter_text"
 
     private val ovals = WeakHashMap<View, GradientDrawable>()
@@ -124,7 +123,8 @@ object OneUiLockscreenGlass {
             // Glass the whole time-and-date block as one face: Samsung animates the digits and resets
             // their render effects (the glass flashed for half a second), but leaves the parent alone.
             val time = timeAreaOf(view) ?: view
-            LockscreenClockGlass.watch(byName(view, DATE_BLOCK) ?: time)
+            // ponytail: the date stays stock; at that size the glass washes the text out.
+            LockscreenClockGlass.watch(time)
             logClock(time)
             return
         }
