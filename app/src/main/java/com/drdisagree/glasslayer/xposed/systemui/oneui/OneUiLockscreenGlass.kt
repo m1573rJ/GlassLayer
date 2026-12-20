@@ -30,6 +30,8 @@ object OneUiLockscreenGlass {
     private const val FACE_WIDGET = "${SystemUiModule.PACKAGE}.facewidget.plugin.FaceWidgetContainerWrapper"
     private const val CLOCK_BASE = "com.samsung.android.uniform.widget.clock.AbsClockView"
     private const val TIME_AREA = "common_time_area"
+    private val SIDE_KEYS = listOf("delete_button", "emergency_call_button_flex")
+    private const val DATE_BLOCK = "common_time_date_container"
     private const val ENTER_KEY = "key_enter_text"
 
     private val ovals = WeakHashMap<View, GradientDrawable>()
@@ -56,6 +58,12 @@ object OneUiLockscreenGlass {
                     OneUiLog.once("lock.enter")
                     glassKey(it)
                 }
+                // Back and emergency keep the stock bouncer glass, which looks different; match the digits.
+                SIDE_KEYS.forEach { name ->
+                    val id = view.resources.getIdentifier(name, "id", SystemUiModule.PACKAGE)
+                    val key = view.rootView.findViewById<View>(id)?.takeIf { id != 0 && it.width > 0 } ?: return@forEach
+                    if (key.width > key.height * 13 / 10) glassPill(key) else glassKey(key)
+                }
             }
         }
         // The clock comes from the AOD Service plugin (its own class loader), so we can't hook its
@@ -74,6 +82,16 @@ object OneUiLockscreenGlass {
             }
         }
         return hooks
+    }
+
+    // Wide keys (a text "Emergency call") get a capsule instead of a stretched oval.
+    private fun glassPill(view: View) {
+        if (!GlassConfig.bouncerActive) return
+        if (view.background !is GradientDrawable || (view.background as GradientDrawable).shape != GradientDrawable.RECTANGLE) {
+            view.background = GradientDrawable().apply { cornerRadius = view.height / 2f; setColor(FILL) }
+        }
+        ViewGlassUnderlay.attach(view, PrefKeys.BOUNCER, { GlassConfig.bouncerActive }, { GlassConfig.bouncerTint })
+        ViewGlassUnderlay.attachPress(view) { GlassConfig.bouncerActive }
     }
 
     private fun glassKey(view: View) {
@@ -98,8 +116,10 @@ object OneUiLockscreenGlass {
             // Digits are empty when the plugin first attaches, so keep looking; already-watched views are skipped.
             // The digits sit under "common_time_date_container", whose "date" makes the stock
             // detector skip the whole subtree; start it at the time row instead.
+            // Glass the whole time-and-date block as one face: Samsung animates the digits and resets
+            // their render effects (the glass flashed for half a second), but leaves the parent alone.
             val time = timeAreaOf(view) ?: view
-            LockscreenClockGlass.watchCustom(time)
+            LockscreenClockGlass.watch(byName(view, DATE_BLOCK) ?: time)
             logClock(time)
             return
         }
@@ -121,10 +141,12 @@ object OneUiLockscreenGlass {
         }
     }
 
-    private fun timeAreaOf(view: View): View? {
+    private fun timeAreaOf(view: View): View? = byName(view, TIME_AREA)
+
+    private fun byName(view: View, target: String): View? {
         val name = if (view.id == View.NO_ID) null else runCatching { view.resources.getResourceEntryName(view.id) }.getOrNull()
-        if (name == TIME_AREA) return view
-        if (view is ViewGroup) for (i in 0 until view.childCount) timeAreaOf(view.getChildAt(i))?.let { return it }
+        if (name == target) return view
+        if (view is ViewGroup) for (i in 0 until view.childCount) byName(view.getChildAt(i), target)?.let { return it }
         return null
     }
 

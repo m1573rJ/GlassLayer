@@ -140,7 +140,7 @@ object LockscreenClockGlass {
         found.clear()
     }
 
-    private fun watch(view: View) {
+    internal fun watch(view: View) {
         if (faces.containsKey(view)) return
         val face = ClockFace(view)
         faces[view] = face
