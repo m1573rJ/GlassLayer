@@ -10,6 +10,7 @@ import com.drdisagree.glasslayer.xposed.systemui.oneui.OneUiHeaderGlass
 import com.drdisagree.glasslayer.xposed.systemui.oneui.OneUiLockscreenGlass
 import com.drdisagree.glasslayer.xposed.systemui.oneui.OneUiPowerMenuGlass
 import com.drdisagree.glasslayer.xposed.systemui.oneui.OneUiQsGlass
+import com.drdisagree.glasslayer.xposed.systemui.oneui.OneUiMediaGlass
 import com.drdisagree.glasslayer.xposed.systemui.oneui.OneUiVolumeGlass
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -52,7 +53,8 @@ object SystemUiModule {
         "OneUiVolumeGlass" to OneUiVolumeGlass::install,
         "OneUiPowerMenuGlass" to OneUiPowerMenuGlass::install,
         "OneUiLockscreenGlass" to OneUiLockscreenGlass::install,
-        "OneUiHeaderGlass" to OneUiHeaderGlass::install
+        "OneUiHeaderGlass" to OneUiHeaderGlass::install,
+        "OneUiMediaGlass" to OneUiMediaGlass::install
     )
 
     private val refreshers: List<() -> Unit> = listOf(
@@ -78,7 +80,8 @@ object SystemUiModule {
         SliderGlass::refresh,
         ButtonGlass::refresh,
         OneUiQsGlass::refresh,
-        OneUiVolumeGlass::refresh
+        OneUiVolumeGlass::refresh,
+        OneUiMediaGlass::refresh
     )
 
     fun claim(): Boolean = started.compareAndSet(false, true)
