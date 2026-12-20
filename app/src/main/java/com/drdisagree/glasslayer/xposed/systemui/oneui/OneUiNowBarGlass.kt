@@ -22,6 +22,7 @@ internal object OneUiNowBarGlass {
     private const val FILL = 0x33FFFFFF
 
     private val shapes = WeakHashMap<View, GradientDrawable>()
+    private val attached = java.util.Collections.newSetFromMap(WeakHashMap<View, Boolean>())
 
     fun scan(view: View) {
         val name = view.javaClass.simpleName
@@ -33,11 +34,19 @@ internal object OneUiNowBarGlass {
     }
 
     private fun glass(card: ViewGroup) {
+        OneUiLog.once("lock.nowbar") {
+            "card=${card.javaClass.name} bg=${card.background?.javaClass?.simpleName} tint=${card.backgroundTintList != null} kids=${(0 until card.childCount).joinToString { card.getChildAt(it).javaClass.simpleName }}"
+        }
         val active = GlassConfig.lockscreenNotificationsActive
         fadeGradient(card, if (active) 0f else 1f)
-        if (shapes.containsKey(card)) return
-        shape(card)
-        OneUiLog.once("lock.nowbar") { "card=${card.javaClass.name}" }
+        // The olive fill is the card's own background, tinted from the album art; it sits over the
+        // glass, so make it our light capsule (Samsung re-tints it, so check on every scan).
+        if (active) {
+            val shape = shape(card)
+            if (card.background !== shape) card.background = shape
+            if (card.backgroundTintList != null) card.backgroundTintList = null
+        }
+        if (!attached.add(card)) return
         card.setWillNotDraw(false)
         ViewGlassUnderlay.attach(card, PrefKeys.LOCKSCREEN_NOTIFICATIONS, { GlassConfig.lockscreenNotificationsActive }, { 1f }, source = ::shape)
     }
