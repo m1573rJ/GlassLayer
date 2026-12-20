@@ -78,7 +78,7 @@ internal class ClockFace(view: View) : View.OnAttachStateChangeListener, ViewTre
 
     fun clear(view: View) {
         if (image == null && shader == null) return
-        view.setRenderEffect(null)
+        ClockEffectGuard.ours { view.setRenderEffect(null) }
         image = null
         backdrop = null
         shader = null

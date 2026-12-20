@@ -6,6 +6,8 @@ import android.view.View
 import android.view.ViewGroup
 import com.drdisagree.glasslayer.data.source.PrefKeys
 import com.drdisagree.glasslayer.xposed.hook.hookAllAfter
+import com.drdisagree.glasslayer.xposed.hook.intercept
+import com.drdisagree.glasslayer.xposed.systemui.ClockEffectGuard
 import com.drdisagree.glasslayer.xposed.systemui.ClockWallpaper
 import com.drdisagree.glasslayer.xposed.systemui.GlassConfig
 import com.drdisagree.glasslayer.xposed.systemui.LockscreenClockGlass
@@ -33,10 +35,20 @@ object OneUiLauncherGlass {
     private val watched = Collections.newSetFromMap(WeakHashMap<View, Boolean>())
     private val glassed = Collections.newSetFromMap(WeakHashMap<View, Boolean>())
     private val clear = Collections.newSetFromMap(WeakHashMap<View, Boolean>())
+    private val ICON_VIEWS = setOf("IconViewImpl", "FolderIconViewImpl")
+    private val idNames = HashMap<Int, String?>()
     private val shapes = WeakHashMap<View, GradientDrawable>()
 
     fun install(): Int {
-        return Activity::class.java.hookAllAfter("onPostResume") { chain, _ ->
+        // One UI Home resets render effects on its icons, which wiped the glass. Keep ours: drop
+        // resets on icons we glass, unless the clock glass itself is the caller.
+        val guard = runCatching {
+            View::class.java.getDeclaredMethod("setRenderEffect", android.graphics.RenderEffect::class.java).intercept { chain ->
+                val view = chain.thisObject as? View
+                if (view != null && view in clear && !ClockEffectGuard.applying && GlassConfig.lockscreenClockActive) null else chain.proceed()
+            }
+        }.getOrNull()
+        return (if (guard != null) 1 else 0) + Activity::class.java.hookAllAfter("onPostResume") { chain, _ ->
             val activity = chain.thisObject as? Activity ?: return@hookAllAfter
             if (activity.packageName != PACKAGE) return@hookAllAfter
             ClockWallpaper.preferHome = true
@@ -62,8 +74,7 @@ object OneUiLauncherGlass {
             if (id == FOLDER_COLOR) view.alpha = if (GlassConfig.buttonsActive) 0f else 1f
             if (id == FOLDER_BLUR) glass(view, folderRadius(view))
         }
-        // ponytail: app icons left out; One UI resets their render effect (no glass showed) and the
-        // per-icon work made scrolling lag. Revisit with a launcher-side hook if wanted.
+        if (view.javaClass.simpleName in ICON_VIEWS && view.isShown && view.width > 0) clearGlass(view)
         if (view is ViewGroup) for (i in 0 until view.childCount) scan(view.getChildAt(i))
     }
 
@@ -93,6 +104,11 @@ object OneUiLauncherGlass {
     private fun shape(view: View): GradientDrawable = shapes.getOrPut(view) { GradientDrawable().apply { setColor(FILL) } }
         .apply { cornerRadius = view.height / 2f }
 
-    private fun idName(view: View): String? =
-        if (view.id == View.NO_ID) null else runCatching { view.resources.getResourceEntryName(view.id).lowercase() }.getOrNull()
+    // Cached: the tree is walked on every layout pass (scrolling included), and resource name
+    // lookups per view per pass were part of the lag.
+    private fun idName(view: View): String? {
+        val id = view.id
+        if (id == View.NO_ID) return null
+        return idNames.getOrPut(id) { runCatching { view.resources.getResourceEntryName(id).lowercase() }.getOrNull() }
+    }
 }
