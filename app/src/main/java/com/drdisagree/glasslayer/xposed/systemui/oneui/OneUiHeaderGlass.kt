@@ -1,0 +1,48 @@
+package com.drdisagree.glasslayer.xposed.systemui.oneui
+
+import android.graphics.drawable.Drawable
+import android.graphics.drawable.GradientDrawable
+import android.view.View
+import com.drdisagree.glasslayer.data.source.PrefKeys
+import com.drdisagree.glasslayer.xposed.hook.HookEnv
+import com.drdisagree.glasslayer.xposed.hook.hookAllAfter
+import com.drdisagree.glasslayer.xposed.systemui.GlassConfig
+import com.drdisagree.glasslayer.xposed.systemui.SystemUiModule
+import com.drdisagree.glasslayer.xposed.systemui.ViewGlassUnderlay
+import java.util.WeakHashMap
+
+/**
+ * Round glass behind the quick panel header buttons (edit, power, settings), like the round
+ * controls in iOS Control Center. The buttons are plain FrameLayout/RelativeLayout views with no
+ * background, so they get a centred circle as the glass shape and are told to draw.
+ */
+object OneUiHeaderGlass {
+
+    private const val BUTTONS = "${SystemUiModule.PACKAGE}.qs.buttons"
+    private val CLASSES = listOf("QSEditButton", "QSPowerButton", "QSSettingsButton", "QSMumButton")
+    private const val FILL = 0x33FFFFFF
+
+    private val ovals = WeakHashMap<View, GradientDrawable>()
+
+    fun install(): Int = CLASSES.sumOf { name ->
+        HookEnv.findClass("$BUTTONS.$name").hookAllAfter("onFinishInflate") { chain, _ ->
+            val view = chain.thisObject as? View ?: return@hookAllAfter
+            OneUiLog.once("qs.header")
+            // ViewGroups without a background skip draw(), where the glass is painted.
+            view.setWillNotDraw(false)
+            ViewGlassUnderlay.attach(view, PrefKeys.FOOTER, { GlassConfig.footerActive }, { GlassConfig.footerTint }, source = ::oval)
+            ViewGlassUnderlay.attachPress(view) { GlassConfig.footerActive }
+        }
+    }
+
+    private fun oval(view: View): Drawable {
+        val oval = ovals.getOrPut(view) { GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(FILL) } }
+        val size = minOf(view.width, view.height)
+        val left = (view.width - size) / 2
+        val top = (view.height - size) / 2
+        if (oval.bounds.width() != size || oval.bounds.left != left || oval.bounds.top != top) {
+            oval.setBounds(left, top, left + size, top + size)
+        }
+        return oval
+    }
+}

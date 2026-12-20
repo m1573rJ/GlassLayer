@@ -32,7 +32,8 @@ object AppModule {
         "ButtonGlass" to ButtonGlass::install,
         "SettingsCardGlass" to SettingsCardGlass::install,
         "InstallerDialogGlass" to InstallerDialogGlass::install,
-        "KeyboardGlass" to KeyboardGlass::install
+        "KeyboardGlass" to KeyboardGlass::install,
+        "OneUiSettingsGlass" to com.drdisagree.glasslayer.xposed.systemui.oneui.OneUiSettingsGlass::install
     )
 
     fun claim(): Boolean = started.compareAndSet(false, true)

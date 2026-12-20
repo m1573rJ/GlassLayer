@@ -6,6 +6,7 @@ import com.drdisagree.glasslayer.xposed.hook.HookEnv
 import com.drdisagree.glasslayer.xposed.hook.RestartGuard
 import com.drdisagree.glasslayer.xposed.prefs.ModulePrefs
 import com.drdisagree.glasslayer.xposed.report.HookReporter
+import com.drdisagree.glasslayer.xposed.systemui.oneui.OneUiHeaderGlass
 import com.drdisagree.glasslayer.xposed.systemui.oneui.OneUiLockscreenGlass
 import com.drdisagree.glasslayer.xposed.systemui.oneui.OneUiPowerMenuGlass
 import com.drdisagree.glasslayer.xposed.systemui.oneui.OneUiQsGlass
@@ -50,7 +51,8 @@ object SystemUiModule {
         "OneUiQsGlass" to OneUiQsGlass::install,
         "OneUiVolumeGlass" to OneUiVolumeGlass::install,
         "OneUiPowerMenuGlass" to OneUiPowerMenuGlass::install,
-        "OneUiLockscreenGlass" to OneUiLockscreenGlass::install
+        "OneUiLockscreenGlass" to OneUiLockscreenGlass::install,
+        "OneUiHeaderGlass" to OneUiHeaderGlass::install
     )
 
     private val refreshers: List<() -> Unit> = listOf(

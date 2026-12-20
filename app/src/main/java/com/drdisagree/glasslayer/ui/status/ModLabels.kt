@@ -34,5 +34,6 @@ internal fun modLabel(name: String): Int? = when (name) {
     "OneUiVolumeGlass" -> R.string.mod_report_oneui_volume
     "OneUiPowerMenuGlass" -> R.string.page_power_menu_title
     "OneUiLockscreenGlass" -> R.string.page_lockscreen_shortcuts_title
+    "OneUiHeaderGlass" -> R.string.page_footer_title
     else -> null
 }
