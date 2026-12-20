@@ -336,7 +336,7 @@
     <string name="about_support">Buy me a coffee</string>
     <string name="about_support_hint">Support development</string>
     <string name="about_developer">Developer</string>
-    <string name="about_developer_name">DrDisagree</string>
+    <string name="about_developer_name">DrDisagree &amp; m1573rJ</string>
     <string name="about_licenses_hint">Open source notices</string>
     <string name="about_footer">Free and open source</string>
     <string name="version_label">Version %1$s</string>
@@ -346,7 +346,7 @@
     <string name="license_android_robot">Android robot</string>
     <string name="developer_url" translatable="false">https://github.com/Mahmud0808</string>
     <string name="source_url" translatable="false">https://github.com/Mahmud0808/GlassLayer</string>
-    <string name="support_url" translatable="false">https://buymeacoffee.com/drdisagree</string>
+    <string name="support_url" translatable="false">https://www.buymeacoffee.com/JMARTINS</string>
     <string name="mod_report_oneui_qs">One UI quick panel (tiles and sliders)</string>
     <string name="mod_report_oneui_volume">One UI volume popup</string>
     <string name="level_global_tint">Clear to tinted (100% = per-surface tints)</string>
