@@ -12,6 +12,9 @@ internal object ClockWallpaper {
 
     fun load(manager: WallpaperManager, request: ClockWallpaperRequest): Bitmap? {
         val which = if (manager.getWallpaperId(WallpaperManager.FLAG_LOCK) > 0) WallpaperManager.FLAG_LOCK else WallpaperManager.FLAG_SYSTEM
+        com.drdisagree.glasslayer.xposed.systemui.oneui.OneUiLog.once("clock.wallpaper") {
+            "which=$which live=${manager.getWallpaperInfo(which) != null} file=${runCatching { manager.getWallpaperFile(which) != null }.getOrNull()} tracked=${LockWallpaperTracker.source != null}"
+        }
         if (manager.getWallpaperInfo(which) != null) return null
         val tracked = LockWallpaperTracker.source
         val placement = LockWallpaperTracker.placement
@@ -25,7 +28,10 @@ internal object ClockWallpaper {
             while (maxOf(options.outWidth, options.outHeight) / (options.inSampleSize * 2) >= target) options.inSampleSize *= 2
             options.inJustDecodeBounds = false
             BitmapFactory.decodeFileDescriptor(file.fileDescriptor, null, options)
-        } ?: return null
+        }
+            // One UI keeps the lock wallpaper outside the file WallpaperManager hands out; ask for its drawable instead.
+            ?: (runCatching { manager.getDrawable(which) }.getOrNull() as? android.graphics.drawable.BitmapDrawable)?.bitmap
+            ?: return null
         val coverWidth = maxOf(request.width.toFloat(), request.height.toFloat() * image.width / image.height)
         return ClockBlur.apply(image, request.blurPx, coverWidth)
     }
