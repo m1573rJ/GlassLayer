@@ -14,15 +14,16 @@ import java.util.WeakHashMap
 
 /**
  * One UI Home: the app drawer search bar, the drawer's "more" button and "Fechar tudo" in Recents.
- * Found by resource id name (the launcher APK isn't mapped here), each turned into a light glass
- * capsule. ponytail: id-name guesses; the "launcher.ids" log lists what was seen if one misses.
+ * Found by resource id name, each turned into a light glass capsule.
  */
 object OneUiLauncherGlass {
 
     const val PACKAGE = "com.sec.android.app.launcher"
-    private val SEARCH = listOf("search")
-    private val CLEAR = listOf("clear_all", "close_all", "clearall")
-    private val MORE = listOf("more", "menu", "option")
+    // Ids from the One UI Home APK: the drawer search pill is "backgroundContainer" inside
+    // "app_search_wrapper"; the top-right button is "more_icon_button"; Recents has "clear_all".
+    private const val SEARCH_PARENT = "app_search_wrapper"
+    private const val SEARCH_BG = "backgroundcontainer"
+    private val BUTTONS = setOf("more_icon_button", "clear_all")
     private const val FILL = 0x33808080
 
     private val watched = Collections.newSetFromMap(WeakHashMap<View, Boolean>())
@@ -42,16 +43,7 @@ object OneUiLauncherGlass {
     private fun scan(view: View) {
         if (view.isShown && view.width > 0) {
             val id = idName(view)
-            if (id != null) {
-                OneUiLog.once("launcher.id.$id") { "${view.javaClass.simpleName} ${view.width}x${view.height}" }
-                val pill = view.width >= view.height * 2
-                val square = view.width in (view.height * 2 / 3)..(view.height * 3 / 2)
-                when {
-                    pill && SEARCH.any(id::contains) && view.background != null -> glass(view)
-                    CLEAR.any(id::contains) -> glass(view)
-                    square && MORE.any(id::contains) && view.height < view.resources.displayMetrics.density * 96 -> glass(view)
-                }
-            }
+            if (id in BUTTONS || (id == SEARCH_BG && idName(view.parent as? View ?: view) == SEARCH_PARENT)) glass(view)
         }
         if (view is ViewGroup) for (i in 0 until view.childCount) scan(view.getChildAt(i))
     }
