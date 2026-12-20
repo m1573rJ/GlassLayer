@@ -41,9 +41,9 @@ internal object OneUiComplicationGlass {
     private fun glass(item: View) {
         if (item.width == 0 || shapes.containsKey(item)) return
         shape(item)
-        if (GlassConfig.lockscreenClockActive) item.background = null
+        // The moon's dark square is part of its image, so the glass rim is drawn on top of it.
         if (item is ViewGroup) item.setWillNotDraw(false)
-        ViewGlassUnderlay.attach(item, PrefKeys.LOCKSCREEN_CLOCK, { GlassConfig.lockscreenClockActive }, { 1f }, source = ::shape)
+        ViewGlassUnderlay.attach(item, PrefKeys.LOCKSCREEN_CLOCK, { GlassConfig.lockscreenClockActive }, { 1f }, source = ::shape, rimOnTop = true)
     }
 
     private fun shape(item: View): Drawable {

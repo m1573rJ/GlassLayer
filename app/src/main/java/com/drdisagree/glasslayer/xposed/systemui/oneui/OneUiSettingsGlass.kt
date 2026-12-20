@@ -26,7 +26,10 @@ object OneUiSettingsGlass {
     private val watched = Collections.newSetFromMap(WeakHashMap<View, Boolean>())
 
     fun install(): Int = Activity::class.java.hookAllAfter("onPostResume") { chain, _ ->
-        val decor = (chain.thisObject as? Activity)?.window?.decorView ?: return@hookAllAfter
+        val activity = chain.thisObject as? Activity ?: return@hookAllAfter
+        // One UI Home has its own handling; here the wide drawer frame would be mistaken for a bar.
+        if (activity.packageName == OneUiLauncherGlass.PACKAGE) return@hookAllAfter
+        val decor = activity.window?.decorView ?: return@hookAllAfter
         if (!watched.add(decor)) return@hookAllAfter
         // ponytail: scans the tree on layout until the bar is found; stops once glassed.
         decor.viewTreeObserver.addOnGlobalLayoutListener(object : android.view.ViewTreeObserver.OnGlobalLayoutListener {

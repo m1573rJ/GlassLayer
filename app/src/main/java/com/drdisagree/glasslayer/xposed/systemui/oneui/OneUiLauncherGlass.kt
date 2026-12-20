@@ -1,7 +1,6 @@
 package com.drdisagree.glasslayer.xposed.systemui.oneui
 
 import android.app.Activity
-import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.view.View
 import android.view.ViewGroup
@@ -23,6 +22,10 @@ object OneUiLauncherGlass {
     // "clear_all"; the drawer search box is "app_search_edit_text_container".
     private const val SEARCH_PILL = "app_search_edit_text_container"
     private val BUTTONS = setOf("more_icon_button", "clear_all")
+    private const val FOLDER_COLOR = "colorbackground"
+    private const val FOLDER_BLUR = "blur_background"
+    private const val FOLDER_STROKE = "stroke_background"
+    private const val FOLDER_RADIUS_DP = 28f
     private const val FILL = 0x33808080
 
     private val watched = Collections.newSetFromMap(WeakHashMap<View, Boolean>())
@@ -48,20 +51,31 @@ object OneUiLauncherGlass {
             // The drawer's visible pill: the search box itself. backgroundContainer is a hidden
             // full-width layer shown while searching, so it is left alone.
             if (id in BUTTONS || id == SEARCH_PILL) glass(view)
+            // Open folder popup: hide Samsung's colour layer and glass the blur layer as the card.
+            if (id == FOLDER_COLOR) view.alpha = if (GlassConfig.buttonsActive) 0f else 1f
+            if (id == FOLDER_BLUR) glass(view, folderRadius(view))
         }
         if (view is ViewGroup) for (i in 0 until view.childCount) scan(view.getChildAt(i))
     }
 
-    private fun glass(view: View) {
+    // The folder card's corners come from its stroke layer, a rounded GradientDrawable.
+    private fun folderRadius(view: View): Float {
+        val parent = view.parent as? ViewGroup
+        val stroke = (0 until (parent?.childCount ?: 0)).map { parent!!.getChildAt(it) }.firstOrNull { idName(it) == FOLDER_STROKE }
+        return (stroke?.background as? GradientDrawable)?.cornerRadius?.takeIf { it > 0f }
+            ?: FOLDER_RADIUS_DP * view.resources.displayMetrics.density
+    }
+
+    private fun glass(view: View, radius: Float? = null) {
         if (!GlassConfig.buttonsActive) return
-        val shape = shape(view)
+        val shape = shape(view).apply { if (radius != null) cornerRadius = radius }
         if (view.background !== shape) view.background = shape
         if (!glassed.add(view)) return
         ViewGlassUnderlay.attach(view, PrefKeys.BUTTONS, { GlassConfig.buttonsActive }, { GlassConfig.buttonTint })
         ViewGlassUnderlay.attachPress(view) { GlassConfig.buttonsActive }
     }
 
-    private fun shape(view: View): Drawable = shapes.getOrPut(view) { GradientDrawable().apply { setColor(FILL) } }
+    private fun shape(view: View): GradientDrawable = shapes.getOrPut(view) { GradientDrawable().apply { setColor(FILL) } }
         .apply { cornerRadius = view.height / 2f }
 
     private fun idName(view: View): String? =
