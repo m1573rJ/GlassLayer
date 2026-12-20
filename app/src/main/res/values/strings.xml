@@ -345,7 +345,7 @@
     <string name="license_roboto_flex">Roboto Flex</string>
     <string name="license_android_robot">Android robot</string>
     <string name="developer_url" translatable="false">https://github.com/Mahmud0808</string>
-    <string name="source_url" translatable="false">https://github.com/Mahmud0808/GlassLayer</string>
+    <string name="source_url" translatable="false">https://github.com/m1573rJ/GlassLayer</string>
     <string name="support_url" translatable="false">https://www.buymeacoffee.com/JMARTINS</string>
     <string name="mod_report_oneui_qs">One UI quick panel (tiles and sliders)</string>
     <string name="mod_report_oneui_volume">One UI volume popup</string>
