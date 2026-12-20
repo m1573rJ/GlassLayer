@@ -6,7 +6,9 @@ import android.view.View
 import android.view.ViewGroup
 import com.drdisagree.glasslayer.data.source.PrefKeys
 import com.drdisagree.glasslayer.xposed.hook.hookAllAfter
+import com.drdisagree.glasslayer.xposed.systemui.ClockWallpaper
 import com.drdisagree.glasslayer.xposed.systemui.GlassConfig
+import com.drdisagree.glasslayer.xposed.systemui.LockscreenClockGlass
 import com.drdisagree.glasslayer.xposed.systemui.ViewGlassUnderlay
 import java.util.Collections
 import java.util.WeakHashMap
@@ -30,12 +32,15 @@ object OneUiLauncherGlass {
 
     private val watched = Collections.newSetFromMap(WeakHashMap<View, Boolean>())
     private val glassed = Collections.newSetFromMap(WeakHashMap<View, Boolean>())
+    private val clear = Collections.newSetFromMap(WeakHashMap<View, Boolean>())
+    private val ICON_VIEWS = setOf("IconViewImpl", "FolderIconViewImpl")
     private val shapes = WeakHashMap<View, GradientDrawable>()
 
     fun install(): Int {
         return Activity::class.java.hookAllAfter("onPostResume") { chain, _ ->
             val activity = chain.thisObject as? Activity ?: return@hookAllAfter
             if (activity.packageName != PACKAGE) return@hookAllAfter
+            ClockWallpaper.preferHome = true
             val decor = activity.window?.decorView ?: return@hookAllAfter
             if (!watched.add(decor)) return@hookAllAfter
             decor.viewTreeObserver.addOnGlobalLayoutListener { scan(decor) }
@@ -50,12 +55,21 @@ object OneUiLauncherGlass {
             }
             // The drawer's visible pill: the search box itself. backgroundContainer is a hidden
             // full-width layer shown while searching, so it is left alone.
-            if (id in BUTTONS || id == SEARCH_PILL) glass(view)
+            if (id in BUTTONS) glass(view)
+            // The launcher can't capture the screen, so the search pill and icons refract the home
+            // wallpaper, the way the lock screen clock does: clear glass shapes, like iOS clear icons.
+            if (id == SEARCH_PILL) clearGlass(view)
             // Open folder popup: hide Samsung's colour layer and glass the blur layer as the card.
             if (id == FOLDER_COLOR) view.alpha = if (GlassConfig.buttonsActive) 0f else 1f
             if (id == FOLDER_BLUR) glass(view, folderRadius(view))
         }
+        if (view.javaClass.simpleName in ICON_VIEWS && view.isShown && view.width > 0) clearGlass(view)
         if (view is ViewGroup) for (i in 0 until view.childCount) scan(view.getChildAt(i))
+    }
+
+    private fun clearGlass(view: View) {
+        if (!clear.add(view)) return
+        LockscreenClockGlass.watch(view)
     }
 
     // The folder card's corners come from its stroke layer, a rounded GradientDrawable.

@@ -7,11 +7,15 @@ import com.drdisagree.glasslayer.xposed.glass.ClockBlur
 
 internal object ClockWallpaper {
 
+    /** One UI Home sits on the home wallpaper; its glass refracts that instead of the lock one. */
+    @Volatile
+    var preferHome = false
+
     private const val SAMPLE_SIZE = 640
     private const val SHARP_SAMPLE_SIZE = 720
 
     fun load(manager: WallpaperManager, request: ClockWallpaperRequest): Bitmap? {
-        val which = if (manager.getWallpaperId(WallpaperManager.FLAG_LOCK) > 0) WallpaperManager.FLAG_LOCK else WallpaperManager.FLAG_SYSTEM
+        val which = if (!preferHome && manager.getWallpaperId(WallpaperManager.FLAG_LOCK) > 0) WallpaperManager.FLAG_LOCK else WallpaperManager.FLAG_SYSTEM
         com.drdisagree.glasslayer.xposed.systemui.oneui.OneUiLog.once("clock.wallpaper") {
             "which=$which live=${manager.getWallpaperInfo(which) != null} file=${runCatching { manager.getWallpaperFile(which) != null }.getOrNull()} tracked=${LockWallpaperTracker.source != null}"
         }
