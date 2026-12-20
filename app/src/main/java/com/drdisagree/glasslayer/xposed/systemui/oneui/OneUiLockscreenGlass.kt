@@ -27,6 +27,7 @@ object OneUiLockscreenGlass {
     private const val FILL = 0x33FFFFFF
     private const val FACE_WIDGET = "${SystemUiModule.PACKAGE}.facewidget.plugin.FaceWidgetContainerWrapper"
     private const val CLOCK_BASE = "com.samsung.android.uniform.widget.clock.AbsClockView"
+    private const val ENTER_KEY = "key_enter_text"
 
     private val ovals = WeakHashMap<View, GradientDrawable>()
     private val clocks = WeakHashMap<View, Boolean>()
@@ -41,11 +42,17 @@ object OneUiLockscreenGlass {
                 source = ::oval
             )
         }
+        // Samsung paints each PIN key with an opaque circle image that would cover the glass, and the
+        // OK key is a plain TextView (key_enter_text) beside them. Both get a circle shape the glass can tint.
         listOf("onLayout", "updateViewStyle").forEach { method ->
             hooks += HookEnv.findClass(PIN_KEY).hookAllAfter(method) { chain, _ ->
                 val view = chain.thisObject as? View ?: return@hookAllAfter
-                OneUiLog.once("lock.pin") { "via=$method" }
-                ViewGlassUnderlay.attach(view, PrefKeys.BOUNCER, { GlassConfig.bouncerActive }, { GlassConfig.bouncerTint }, source = ::oval)
+                OneUiLog.once("lock.pin") { "via=$method bg=${view.background?.javaClass?.name}" }
+                glassKey(view)
+                (view.parent as? ViewGroup)?.let(::enterKeyOf)?.let {
+                    OneUiLog.once("lock.enter")
+                    glassKey(it)
+                }
             }
         }
         // The clock comes from the AOD Service plugin (its own class loader), so we can't hook its
@@ -63,12 +70,25 @@ object OneUiLockscreenGlass {
         return hooks
     }
 
+    private fun glassKey(view: View) {
+        if (!GlassConfig.bouncerActive) return
+        val oval = oval(view)
+        if (view.background !== oval) view.background = oval
+        ViewGlassUnderlay.attach(view, PrefKeys.BOUNCER, { GlassConfig.bouncerActive }, { GlassConfig.bouncerTint })
+        // Replacing Samsung's background drops its press ripple; the shared press highlight stands in.
+        ViewGlassUnderlay.attachPress(view) { GlassConfig.bouncerActive }
+    }
+
+    private fun enterKeyOf(row: ViewGroup): View? = (0 until row.childCount).map(row::getChildAt).firstOrNull {
+        it.id != View.NO_ID && runCatching { it.resources.getResourceEntryName(it.id) }.getOrNull() == ENTER_KEY
+    }
+
     private fun scanClocks(view: View) {
         if (isClock(view)) {
-            if (clocks.put(view, true) == null) {
-                OneUiLog.once("lock.clock") { "view=${view.javaClass.name}" }
-                LockscreenClockGlass.watchCustom(view)
-            }
+            clocks[view] = true
+            OneUiLog.once("lock.clock") { "view=${view.javaClass.name}" }
+            // Digits are empty when the plugin first attaches, so keep looking; already-watched views are skipped.
+            LockscreenClockGlass.watchCustom(view)
             return
         }
         if (view is ViewGroup) for (i in 0 until view.childCount) scanClocks(view.getChildAt(i))
@@ -90,10 +110,13 @@ object OneUiLockscreenGlass {
                 setColor(FILL)
             }
         }
-        val size = minOf(view.width, view.height)
-        val left = (view.width - size) / 2
-        val top = (view.height - size) / 2
-        if (oval.bounds.width() != size || oval.bounds.left != left) oval.setBounds(left, top, left + size, top + size)
+        // As a background the view sizes it; as a source (shortcuts) we size it ourselves.
+        if (view.background !== oval) {
+            val size = minOf(view.width, view.height)
+            val left = (view.width - size) / 2
+            val top = (view.height - size) / 2
+            if (oval.bounds.width() != size || oval.bounds.left != left) oval.setBounds(left, top, left + size, top + size)
+        }
         return oval
     }
 }

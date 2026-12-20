@@ -136,8 +136,6 @@ object OneUiQsGlass {
         val shape = args[2]
 
         when (frame.scope) {
-            // RoundIcon draws a few backgrounds; only the circle is the tile itself.
-            Scope.ROUND -> if (shape !== ComposeToolkit.circleShape) return false
             // The bar fill is opaque accent; the track is a faint white layer.
             Scope.BAR -> if (Color.alpha(argb) / 255f > TRACK_MAX_ALPHA) return false
             else -> Unit
@@ -145,6 +143,8 @@ object OneUiQsGlass {
         // A rectangle background sits inside a rounded clip: the glass takes the clip's shape.
         val glassShape = (if (shape == null || shape === rectangleShape) frame.clipShape else shape)
             ?: return false.also { OneUiLog.once("qs.${frame.scope}.noshape") }
+        // RoundIcon draws a few backgrounds; only the one clipped to a circle is the tile itself.
+        if (frame.scope == Scope.ROUND && glassShape !== ComposeToolkit.circleShape) return false
         frame.consumed = true
         OneUiLog.once("qs.${frame.scope}")
 
