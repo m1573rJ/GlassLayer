@@ -30,6 +30,7 @@ object OneUiLockscreenGlass {
     private const val FACE_WIDGET = "${SystemUiModule.PACKAGE}.facewidget.plugin.FaceWidgetContainerWrapper"
     private const val CLOCK_BASE = "com.samsung.android.uniform.widget.clock.AbsClockView"
     private const val TIME_AREA = "common_time_area"
+    private const val DATE_BLOCK = "common_time_date_container"
     private val SIDE_KEYS = listOf("delete_button", "emergency_call_button_flex")
     private const val ENTER_KEY = "key_enter_text"
 
@@ -135,8 +136,16 @@ object OneUiLockscreenGlass {
             // Glass the whole time-and-date block as one face: Samsung animates the digits and resets
             // their render effects (the glass flashed for half a second), but leaves the parent alone.
             val time = timeAreaOf(view) ?: view
-            // ponytail: the date stays stock; at that size the glass washes the text out.
             LockscreenClockGlass.watch(time)
+            // The date row gets its own face: the glass edge is sized from each face's height, and
+            // one face for the whole block made the edge wider than the small letters (they only
+            // looked transparent).
+            (byName(view, DATE_BLOCK) as? ViewGroup)?.let { block ->
+                for (i in 0 until block.childCount) {
+                    val row = block.getChildAt(i)
+                    if (row !== time && !contains(row, time)) LockscreenClockGlass.watch(row)
+                }
+            }
             logClock(time)
             return
         }
@@ -165,6 +174,15 @@ object OneUiLockscreenGlass {
     }
 
     private fun timeAreaOf(view: View): View? = byName(view, TIME_AREA)
+
+    private fun contains(parent: View, child: View): Boolean {
+        var v: View? = child
+        while (v != null) {
+            if (v === parent) return true
+            v = v.parent as? View
+        }
+        return false
+    }
 
     private fun byName(view: View, target: String): View? {
         val name = if (view.id == View.NO_ID) null else runCatching { view.resources.getResourceEntryName(view.id) }.getOrNull()
