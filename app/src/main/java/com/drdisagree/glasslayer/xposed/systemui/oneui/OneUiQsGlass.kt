@@ -42,7 +42,7 @@ object OneUiQsGlass {
     // Grid items that are containers (the round-tile box, slider rows, media card), not single tiles.
     private val CONTAINER_ITEMS = setOf(
         "QuickTileDrawer", "QuickTileBox", "BarWithTile", "Bar", "QuickControlBar", "MultiSimPreferredBar",
-        "MediaPlayer", "LegacyMediaPlayer"
+        "MediaPlayer", "LegacyMediaPlayer", "QuickTileFolder"
     )
     private const val CONTAINER_DIM = 0.5f
 
@@ -53,6 +53,7 @@ object OneUiQsGlass {
         TILE("$UI.tiles.IconTextTileBackgroundKt", Regex("IconTextTileBackground"), PrefKeys.TILES),
         ROUND("$UI.tiles.RoundIconKt", Regex("RoundIcon-.*"), PrefKeys.TILES),
         FOLDER("$UI.folder.QuickTileFolderSceneMainKt", Regex("QuickTileFolderSceneMain"), PrefKeys.TILES),
+        FOLDER_TILE("$UI.tiles.QuickTileFolderKt", Regex("QuickTileFolder"), PrefKeys.TILES),
         DRAWER("$UI.tiles.QuickTileDrawerKt", Regex("QuickTileDrawer"), PrefKeys.TILES),
         BAR("$UI.tiles.BidirectionalBarKt", Regex("BidirectionalBar-.*"), PrefKeys.BRIGHTNESS),
         MEDIA("$UI.media.components.MediaPlayerPageKt", Regex("MediaPlayerPage-.*"), PrefKeys.MEDIA),
@@ -61,14 +62,14 @@ object OneUiQsGlass {
 
         val active: Boolean
             get() = when (this) {
-                TILE, ROUND, FOLDER, DRAWER -> GlassConfig.tilesActive
+                TILE, ROUND, FOLDER, FOLDER_TILE, DRAWER -> GlassConfig.tilesActive
                 BAR -> GlassConfig.brightnessActive
                 MEDIA -> GlassConfig.mediaActive
                 DETAIL, MENU -> GlassConfig.dialogsActive
             }
 
         fun tint(argb: Int): Float = when (this) {
-            TILE, FOLDER, DRAWER -> GlassConfig.tileTint
+            TILE, FOLDER, FOLDER_TILE, DRAWER -> GlassConfig.tileTint
             ROUND -> if (isSaturated(argb)) GlassConfig.activeTileTint else GlassConfig.tileTint
             BAR -> GlassConfig.brightnessTint
             MEDIA -> GlassConfig.mediaTint

@@ -37,8 +37,15 @@ internal object OneUiNowBarGlass {
         OneUiLog.once("lock.nowbar") {
             "card=${card.javaClass.name} bg=${card.background?.javaClass?.simpleName} tint=${card.backgroundTintList != null} kids=${(0 until card.childCount).joinToString { card.getChildAt(it).javaClass.simpleName }}"
         }
-        val active = GlassConfig.lockscreenNotificationsActive
+        val active = GlassConfig.mediaActive
         fadeGradient(card, if (active) 0f else 1f)
+        // The olive is a CardView child's card colour, tinted from the album art.
+        (0 until card.childCount).map(card::getChildAt).filter { active && it.javaClass.simpleName == "CardView" }.forEach { inner ->
+            runCatching {
+                inner.javaClass.getMethod("setCardBackgroundColor", Int::class.javaPrimitiveType)
+                    .invoke(inner, android.graphics.Color.TRANSPARENT)
+            }
+        }
         // The olive fill is the card's own background, tinted from the album art; it sits over the
         // glass, so make it our light capsule (Samsung re-tints it, so check on every scan).
         if (active) {
@@ -48,7 +55,7 @@ internal object OneUiNowBarGlass {
         }
         if (!attached.add(card)) return
         card.setWillNotDraw(false)
-        ViewGlassUnderlay.attach(card, PrefKeys.LOCKSCREEN_NOTIFICATIONS, { GlassConfig.lockscreenNotificationsActive }, { 1f }, source = ::shape)
+        ViewGlassUnderlay.attach(card, PrefKeys.MEDIA, { GlassConfig.mediaActive }, { 1f }, source = ::shape)
     }
 
     private fun fadeGradient(view: View, alpha: Float) {
