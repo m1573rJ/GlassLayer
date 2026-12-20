@@ -20,7 +20,8 @@ object AppModule {
         "com.google.android.packageinstaller",
         "com.android.packageinstaller",
         "com.google.android.inputmethod.latin",
-        "com.samsung.android.honeyboard"
+        "com.samsung.android.honeyboard",
+        "com.sec.android.app.launcher"
     )
 
     private val started = AtomicBoolean(false)
@@ -33,7 +34,8 @@ object AppModule {
         "SettingsCardGlass" to SettingsCardGlass::install,
         "InstallerDialogGlass" to InstallerDialogGlass::install,
         "KeyboardGlass" to KeyboardGlass::install,
-        "OneUiSettingsGlass" to com.drdisagree.glasslayer.xposed.systemui.oneui.OneUiSettingsGlass::install
+        "OneUiSettingsGlass" to com.drdisagree.glasslayer.xposed.systemui.oneui.OneUiSettingsGlass::install,
+        "OneUiLauncherGlass" to com.drdisagree.glasslayer.xposed.systemui.oneui.OneUiLauncherGlass::install
     )
 
     fun claim(): Boolean = started.compareAndSet(false, true)

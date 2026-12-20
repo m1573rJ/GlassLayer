@@ -15,6 +15,7 @@
         <package android:name="com.android.packageinstaller" />
         <package android:name="com.google.android.inputmethod.latin" />
         <package android:name="com.samsung.android.honeyboard" />
+        <package android:name="com.sec.android.app.launcher" />
     </queries>
 
     <application
