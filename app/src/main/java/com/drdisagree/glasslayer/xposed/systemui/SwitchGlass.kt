@@ -1,5 +1,6 @@
 package com.drdisagree.glasslayer.xposed.systemui
 
+import android.graphics.drawable.ColorDrawable
 import android.R as AndroidR
 import android.content.res.ColorStateList
 import android.graphics.Canvas
@@ -115,9 +116,22 @@ object SwitchGlass {
             }
         }
         hiddenViews.add(view)
-        val result = stock()
+        val result = withoutSeslTrack(view, stock)
         Guard.run("SwitchGlass.view", Unit) { drawViewToggle(view, canvas) }
         return result
+    }
+
+    // Samsung SESL SwitchCompat draws extra on/off tracks and resets their alpha every frame.
+    private fun withoutSeslTrack(view: View, stock: () -> Any?): Any? {
+        val names = listOf("mTrackDrawable", "mTrackOnDrawable", "mTrackOffDrawable", "mThumbDrawable")
+        if (view.field("mTrackOnDrawable") == null) return stock()
+        val saved = names.map { view.field(it) }
+        names.forEach { view.setField(it, ColorDrawable(Color.TRANSPARENT)) }
+        return try {
+            stock()
+        } finally {
+            names.forEachIndexed { i, name -> view.setField(name, saved[i]) }
+        }
     }
 
     private fun widen(view: View) {

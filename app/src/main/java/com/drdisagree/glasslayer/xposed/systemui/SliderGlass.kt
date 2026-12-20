@@ -34,6 +34,8 @@ object SliderGlass {
     private const val SLIDER_STATE = "androidx.compose.material3.SliderState"
     private const val FRACTION = "getCoercedValueAsFraction"
     private const val TRACK_DP = 6f
+    private const val SESL_SEEKBAR_BASE = "androidx.appcompat.widget.SeslAbsSeekBar"
+    private const val SESL_SEEKBAR = "androidx.appcompat.widget.SeslSeekBar"
     private const val BASE_SLIDER = "com.google.android.material.slider.BaseSlider"
     private const val BRIGHTNESS = "${SystemUiModule.PACKAGE}.brightness."
     private const val VOLUME = "${SystemUiModule.PACKAGE}.volume."
@@ -76,6 +78,16 @@ object SliderGlass {
             }
             if (Guard.run("SliderGlass.seekbar", false) { drawSeekBar(view, canvas); true }) null else chain.proceed()
         }
+        hooks += HookEnv.findClass(SESL_SEEKBAR_BASE).hookAll("onDraw") { chain ->
+            val view = chain.thisObject as? View
+            val canvas = chain.args.firstOrNull() as? Canvas
+            if (view == null || canvas == null || !GlassConfig.slidersActive || view.javaClass.name != SESL_SEEKBAR ||
+                view.height > view.width || inMedia(view)
+            ) {
+                return@hookAll chain.proceed()
+            }
+            if (Guard.run("SliderGlass.sesl", false) { drawSeslSeekBar(view, canvas); true }) null else chain.proceed()
+        }
         hooks += HookEnv.findClass(BASE_SLIDER).hookAll("onDraw") { chain ->
             val view = chain.thisObject as? View
             val canvas = chain.args.firstOrNull() as? Canvas
@@ -91,6 +103,15 @@ object SliderGlass {
         val active = ThumbContrast.againstThumb(view.progressTintList?.getColorForState(view.drawableState, Color.WHITE) ?: accent(view))
         val inactive = view.progressBackgroundTintList?.getColorForState(view.drawableState, Color.GRAY) ?: ColorBlend.scaleAlpha(active, INACTIVE_ALPHA)
         drawViewSlider(view, canvas, fraction, view.isPressed, active, inactive, if (view.tickMark != null) range else 0)
+    }
+
+    private fun drawSeslSeekBar(view: View, canvas: Canvas) {
+        val min = view.call("getMin") as? Int ?: 0
+        val max = view.call("getMax") as? Int ?: 100
+        val progress = view.call("getProgress") as? Int ?: 0
+        val fraction = (progress - min).toFloat() / (max - min).coerceAtLeast(1)
+        val active = ThumbContrast.againstThumb(accent(view))
+        drawViewSlider(view, canvas, fraction, view.isPressed, active, ColorBlend.scaleAlpha(active, INACTIVE_ALPHA))
     }
 
     private fun drawMaterialSlider(view: View, canvas: Canvas): Boolean {
