@@ -25,14 +25,26 @@ object OneUiVolumeGlass {
 
     private const val ROW_VIEW = "${SystemUiModule.PACKAGE}.volume.view.VolumeRowView"
     private const val BACKGROUND_FIELD = "seekBarBackground"
+    private const val EXPAND_VIEW = "${SystemUiModule.PACKAGE}.volume.view.expand.VolumePanelExpandView"
+    private const val EXPAND_CONTENTS_FIELD = "contentsView"
 
     private val pills = Collections.newSetFromMap(WeakHashMap<View, Boolean>())
+    private val cards = Collections.newSetFromMap(WeakHashMap<View, Boolean>())
 
     fun install(): Int {
         val row = HookEnv.findClass(ROW_VIEW) ?: return 0
         var hooks = 0
         hooks += row.hookAllAfter("initialize") { chain, _ -> update(chain.thisObject) }
         hooks += row.hookAllAfter("onChanged") { chain, _ -> update(chain.thisObject) }
+        // Expanded panel (tap the arrow on the popup): the card is the first of the view or its
+        // contents that has a background. ponytail: picked at runtime, no layout XML decoded.
+        hooks += HookEnv.findClass(EXPAND_VIEW).hookAllAfter("onFinishInflate") { chain, _ ->
+            val expand = chain.thisObject as? View ?: return@hookAllAfter
+            val card = listOfNotNull(expand, expand.field(EXPAND_CONTENTS_FIELD) as? View).firstOrNull { it.background != null }
+                ?: return@hookAllAfter
+            cards.add(card)
+            attachCard(card)
+        }
         return hooks
     }
 
@@ -40,6 +52,13 @@ object OneUiVolumeGlass {
         pills.toList().forEach { pill ->
             if (GlassConfig.volumeActive) attach(pill) else ViewGlassUnderlay.detach(pill)
         }
+        cards.toList().forEach { card ->
+            if (GlassConfig.volumePanelActive) attachCard(card) else ViewGlassUnderlay.detach(card)
+        }
+    }
+
+    private fun attachCard(card: View) {
+        ViewGlassUnderlay.attach(card, PrefKeys.VOLUME_PANEL, { GlassConfig.volumePanelActive }, { GlassConfig.volumePanelTint })
     }
 
     private fun update(row: Any?) {
