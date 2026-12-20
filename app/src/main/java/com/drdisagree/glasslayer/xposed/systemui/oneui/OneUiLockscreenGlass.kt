@@ -79,6 +79,8 @@ object OneUiLockscreenGlass {
         ViewGlassUnderlay.attach(view, PrefKeys.BOUNCER, { GlassConfig.bouncerActive }, { GlassConfig.bouncerTint })
         // Replacing Samsung's background drops its press ripple; the shared press highlight stands in.
         ViewGlassUnderlay.attachPress(view) { GlassConfig.bouncerActive }
+        // The press highlight grows a few dp past the key; let the row and keypad draw it uncut.
+        generateSequence(view.parent as? ViewGroup) { it.parent as? ViewGroup }.take(2).forEach { it.clipChildren = false }
     }
 
     private fun enterKeyOf(row: ViewGroup): View? = (0 until row.childCount).map(row::getChildAt).firstOrNull {
