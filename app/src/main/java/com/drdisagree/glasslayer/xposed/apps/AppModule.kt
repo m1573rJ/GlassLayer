@@ -19,7 +19,8 @@ object AppModule {
         "com.android.settings",
         "com.google.android.packageinstaller",
         "com.android.packageinstaller",
-        "com.google.android.inputmethod.latin"
+        "com.google.android.inputmethod.latin",
+        "com.samsung.android.honeyboard"
     )
 
     private val started = AtomicBoolean(false)
