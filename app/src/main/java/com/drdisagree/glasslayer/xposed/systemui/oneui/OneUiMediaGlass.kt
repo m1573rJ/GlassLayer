@@ -56,7 +56,8 @@ object OneUiMediaGlass {
 
     private fun apply(card: View) {
         val active = GlassConfig.mediaActive
-        arts[card]?.alpha = if (active) ART_ALPHA else 1f
+        // Samsung animates the art view's alpha, so fade the image itself instead.
+        (arts[card] as? android.widget.ImageView)?.imageAlpha = if (active) (ART_ALPHA * 255).toInt() else 255
         if (!active) {
             ViewGlassUnderlay.detach(card)
             return
