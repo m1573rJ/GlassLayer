@@ -29,6 +29,7 @@ object OneUiLockscreenGlass {
     private const val FILL = 0x33FFFFFF
     private const val FACE_WIDGET = "${SystemUiModule.PACKAGE}.facewidget.plugin.FaceWidgetContainerWrapper"
     private const val CLOCK_BASE = "com.samsung.android.uniform.widget.clock.AbsClockView"
+    private const val TIME_AREA = "common_time_area"
     private const val ENTER_KEY = "key_enter_text"
 
     private val ovals = WeakHashMap<View, GradientDrawable>()
@@ -92,8 +93,11 @@ object OneUiLockscreenGlass {
             clocks[view] = true
             OneUiLog.once("lock.clock") { "view=${view.javaClass.name}" }
             // Digits are empty when the plugin first attaches, so keep looking; already-watched views are skipped.
-            LockscreenClockGlass.watchCustom(view)
-            logClock(view)
+            // The digits sit under "common_time_date_container", whose "date" makes the stock
+            // detector skip the whole subtree; start it at the time row instead.
+            val time = timeAreaOf(view) ?: view
+            LockscreenClockGlass.watchCustom(time)
+            logClock(time)
             return
         }
         if (view is ViewGroup) for (i in 0 until view.childCount) scanClocks(view.getChildAt(i))
@@ -112,6 +116,13 @@ object OneUiLockscreenGlass {
         OneUiLog.once("lock.clock.scan") {
             "found=${found.size} texts=" + texts.take(8).joinToString { "${it.javaClass.simpleName}:'${it.text}'" }
         }
+    }
+
+    private fun timeAreaOf(view: View): View? {
+        val name = if (view.id == View.NO_ID) null else runCatching { view.resources.getResourceEntryName(view.id) }.getOrNull()
+        if (name == TIME_AREA) return view
+        if (view is ViewGroup) for (i in 0 until view.childCount) timeAreaOf(view.getChildAt(i))?.let { return it }
+        return null
     }
 
     private fun isClock(view: View): Boolean {

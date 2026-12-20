@@ -1,11 +1,13 @@
 package com.drdisagree.glasslayer.xposed.systemui.oneui
 
 import android.app.Activity
+import android.graphics.drawable.GradientDrawable
 import android.view.View
 import android.view.ViewGroup
 import com.drdisagree.glasslayer.data.source.PrefKeys
 import com.drdisagree.glasslayer.xposed.hook.hookAllAfter
 import com.drdisagree.glasslayer.xposed.systemui.GlassConfig
+import com.drdisagree.glasslayer.xposed.systemui.SolidShapes
 import com.drdisagree.glasslayer.xposed.systemui.ViewGlassUnderlay
 import java.util.Collections
 import java.util.WeakHashMap
@@ -20,6 +22,7 @@ import java.util.WeakHashMap
 object OneUiSettingsGlass {
 
     private const val PILL_RATIO = 2
+    private const val FILL = 0x33808080
     private val watched = Collections.newSetFromMap(WeakHashMap<View, Boolean>())
 
     fun install(): Int = Activity::class.java.hookAllAfter("onPostResume") { chain, _ ->
@@ -31,6 +34,11 @@ object OneUiSettingsGlass {
                 val bar = searchBarOf(decor) ?: return
                 decor.viewTreeObserver.removeOnGlobalLayoutListener(this)
                 OneUiLog.once("settings.search") { "id=${idName(bar)} bg=${bar.background?.javaClass?.name}" }
+                // SESL draws the pill with SeslShapeDrawable, which the glass can't read and which
+                // would cover it; swap in a light capsule like the PIN keys.
+                if (GlassConfig.settingsCardsActive && SolidShapes.of(bar.background) == null) {
+                    bar.background = GradientDrawable().apply { cornerRadius = bar.height / 2f; setColor(FILL) }
+                }
                 ViewGlassUnderlay.attach(bar, PrefKeys.SETTINGS_CARDS, { GlassConfig.settingsCardsActive }, { GlassConfig.settingsCardTint })
             }
         })

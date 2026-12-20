@@ -323,6 +323,8 @@ object NotificationGlass {
     private fun applyFooterGlass(footerView: Any) {
         FOOTER_BUTTON_FIELDS.forEach { field ->
             val button = footerView.field(field) as? View ?: return@forEach
+            // One UI tints the pill with an opaque SRC_ATOP colour filter, which paints over the glass.
+            if (GlassConfig.notificationsActive) button.background?.colorFilter = null
             ViewGlassUnderlay.attach(
                 button,
                 PrefKeys.NOTIFICATIONS,

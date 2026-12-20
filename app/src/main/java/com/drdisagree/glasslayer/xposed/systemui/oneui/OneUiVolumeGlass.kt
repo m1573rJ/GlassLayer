@@ -28,6 +28,9 @@ object OneUiVolumeGlass {
     private const val BACKGROUND_FIELD = "seekBarBackground"
     private const val EXPAND_VIEW = "${SystemUiModule.PACKAGE}.volume.view.expand.VolumePanelExpandView"
 
+    private const val CARD_ID = "volume_panel_expand_view_background"
+    private const val BLUR_ID = "volume_panel_expand_blur"
+
     private val pills = Collections.newSetFromMap(WeakHashMap<View, Boolean>())
     private val cards = Collections.newSetFromMap(WeakHashMap<View, Boolean>())
 
@@ -36,14 +39,13 @@ object OneUiVolumeGlass {
         var hooks = 0
         hooks += row.hookAllAfter("initialize") { chain, _ -> update(chain.thisObject) }
         hooks += row.hookAllAfter("onChanged") { chain, _ -> update(chain.thisObject) }
-        // Expanded panel (tap the arrow on the popup): the card is the first of the view or its
-        // contents that has a background. ponytail: picked at runtime, no layout XML decoded.
-        hooks += HookEnv.findClass(EXPAND_VIEW).hookAllAfter("onLayout") { chain, _ ->
+        // Expanded panel (tap the arrow on the popup). The view declares no onLayout, so hook
+        // onFinishInflate and take the card by its id; the blur image on top of it would hide the glass.
+        hooks += HookEnv.findClass(EXPAND_VIEW).hookAllAfter("onFinishInflate") { chain, _ ->
             val expand = chain.thisObject as? View ?: return@hookAllAfter
-            // The card's background is set after inflate; take the first large view that has one by now.
-            val card = cardOf(expand, expand.width / 2) ?: return@hookAllAfter
-            if (!cards.add(card)) return@hookAllAfter
-            OneUiLog.once("volume.expand") { "card=${card.javaClass.name} bg=${card.background?.javaClass?.name}" }
+            val card = byName(expand, CARD_ID)
+            OneUiLog.once("volume.expand") { "card=${card?.javaClass?.name} bg=${card?.background?.javaClass?.name}" }
+            if (card == null || !cards.add(card)) return@hookAllAfter
             attachCard(card)
         }
         return hooks
@@ -58,14 +60,13 @@ object OneUiVolumeGlass {
         }
     }
 
-    private fun cardOf(view: View, minWidth: Int): View? {
-        if (view.background != null && view.width >= minWidth) return view
-        if (view !is ViewGroup) return null
-        for (i in 0 until view.childCount) cardOf(view.getChildAt(i), minWidth)?.let { return it }
-        return null
+    private fun byName(root: View, name: String): View? {
+        val id = root.resources.getIdentifier(name, "id", SystemUiModule.PACKAGE)
+        return if (id == 0) null else root.findViewById(id)
     }
 
     private fun attachCard(card: View) {
+        byName(card, BLUR_ID)?.visibility = if (GlassConfig.volumePanelActive) View.INVISIBLE else View.VISIBLE
         ViewGlassUnderlay.attach(card, PrefKeys.VOLUME_PANEL, { GlassConfig.volumePanelActive }, { GlassConfig.volumePanelTint })
     }
 

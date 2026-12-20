@@ -574,6 +574,9 @@ object ComposeLiquidGlass : BackdropClient {
             (previousFrames[previous] ?: frames[previous])?.let { frames[previous] = frozen(it) }
         }
         topRoot = root?.let { WeakReference(it) }
+        // Back on this window after another one (a tile's detail popup): glass nodes that did not
+        // recompose keep their cached display lists without glass, so make every layer redraw.
+        if (root != null && previous !== root) redrawOwners(root)
         root?.takeUnless { heldRoots.containsKey(it) || settling(it, frame) }?.let { key ->
             frames[key]?.let { previousFrames[key] = it }
             frames[key] = frame
@@ -665,6 +668,13 @@ object ComposeLiquidGlass : BackdropClient {
             frameState?.call("setIntValue", frameCount)
             if (SystemClock.uptimeMillis() < framesUntil) requestFrame()
         }
+    }
+
+    private fun redrawOwners(root: View) {
+        val coordinators = synchronized(surfaces) {
+            surfaces.values.filter { it.root?.get() === root }.mapNotNull { it.coordinator }
+        }
+        coordinators.forEach { runCatching { it.call("invalidateLayer") } }
     }
 
     private fun composeOwner(coordinator: Any): View? =
