@@ -276,6 +276,10 @@ object ViewGlassUnderlay {
 
     private fun drawUnder(view: View, canvas: Canvas, target: UnderlayTarget): Boolean {
         val background = target.source?.invoke(view) ?: view.background
+        // Diagnostic: once per surface, why the glass did or didn't draw.
+        com.drdisagree.glasslayer.xposed.systemui.oneui.OneUiLog.once("draw.${target.surfaceKey}") {
+            "active=${target.active()} bg=${background?.javaClass?.simpleName} alpha=${background?.alpha} enabled=${target.glassEnabled} w=${view.width}"
+        }
         if (!target.active() || background == null) {
             restore(target)
             return false

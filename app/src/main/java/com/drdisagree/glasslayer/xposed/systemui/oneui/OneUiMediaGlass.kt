@@ -43,6 +43,9 @@ object OneUiMediaGlass {
     private fun onHolder(holder: Any?) {
         val card = holder.field("playerView") as? View ?: return
         val art = holder.field("albumView") as? View
+        OneUiLog.once("flags") {
+            "media=${GlassConfig.mediaActive} volPanel=${GlassConfig.volumePanelActive} clock=${GlassConfig.lockscreenClockActive} notif=${GlassConfig.notificationsActive} footer=${GlassConfig.footerActive}"
+        }
         OneUiLog.once("media.card") { "card=${card.javaClass.name} art=${art?.javaClass?.name}" }
         if (!cards.add(card)) return
         art?.let { arts[card] = it }
