@@ -41,10 +41,11 @@ internal object OneUiNowBarGlass {
         fadeGradient(card, if (active) 0f else 1f)
         // The olive is a CardView child's card colour, tinted from the album art.
         (0 until card.childCount).map(card::getChildAt).filter { active && it.javaClass.simpleName == "CardView" }.forEach { inner ->
-            runCatching {
+            val result = runCatching {
                 inner.javaClass.getMethod("setCardBackgroundColor", Int::class.javaPrimitiveType)
                     .invoke(inner, android.graphics.Color.TRANSPARENT)
             }
+            OneUiLog.once("lock.nowbar.card") { "cleared=${result.isSuccess} err=${result.exceptionOrNull()?.javaClass?.simpleName} bg=${inner.background?.javaClass?.simpleName}" }
         }
         // The olive fill is the card's own background, tinted from the album art; it sits over the
         // glass, so make it our light capsule (Samsung re-tints it, so check on every scan).
@@ -55,7 +56,10 @@ internal object OneUiNowBarGlass {
         }
         if (!attached.add(card)) return
         card.setWillNotDraw(false)
-        ViewGlassUnderlay.attach(card, PrefKeys.MEDIA, { GlassConfig.mediaActive }, { 1f }, source = ::shape)
+        ViewGlassUnderlay.attach(card, PrefKeys.MEDIA, { GlassConfig.mediaActive }, { 1f }, source = { v ->
+            OneUiLog.once("lock.nowbar.draw") { "${v.width}x${v.height} hw=${v.isHardwareAccelerated} layer=${v.layerType}" }
+            shape(v)
+        })
     }
 
     private fun fadeGradient(view: View, alpha: Float) {
