@@ -11,6 +11,7 @@ import com.drdisagree.glasslayer.xposed.glass.ComposeLiquidGlass
 import com.drdisagree.glasslayer.xposed.hook.Guard
 import com.drdisagree.glasslayer.xposed.hook.HookEnv
 import com.drdisagree.glasslayer.xposed.hook.call
+import com.drdisagree.glasslayer.xposed.hook.field
 import com.drdisagree.glasslayer.xposed.hook.hookMatching
 import com.drdisagree.glasslayer.xposed.hook.intercept
 import com.drdisagree.glasslayer.xposed.systemui.GlassConfig
@@ -35,6 +36,15 @@ object OneUiQsGlass {
     private const val BACKGROUND_KT = "androidx.compose.foundation.BackgroundKt"
     private const val CLIP_KT = "androidx.compose.ui.draw.ClipKt"
     private const val RECTANGLE_SHAPE_KT = "androidx.compose.ui.graphics.RectangleShapeKt"
+
+    private const val GRID_TILE_KT = "$UI.base.spannablegrid.SpannableGridTileKt"
+    private const val SEE_THROUGH_KT = "$UI.base.seethrough.SeeThroughKt"
+    // Grid items that are containers (the round-tile box, slider rows, media card), not single tiles.
+    private val CONTAINER_ITEMS = setOf(
+        "QuickTileDrawer", "QuickTileBox", "BarWithTile", "Bar", "QuickControlBar", "MultiSimPreferredBar",
+        "MediaPlayer", "LegacyMediaPlayer"
+    )
+    private const val CONTAINER_DIM = 0.5f
 
     private const val SATURATED = 0.25f
     private const val TRACK_MAX_ALPHA = 0.5f
@@ -72,6 +82,8 @@ object OneUiQsGlass {
     }
 
     private val stack = ThreadLocal.withInitial { ArrayDeque<Frame>() }
+    // Corner radius of the grid item being composed, or null when it isn't a container.
+    private val containers = ThreadLocal.withInitial { ArrayDeque<Float?>() }
     private val recomposeScopes = Collections.newSetFromMap(WeakHashMap<Any, Boolean>())
     private val mainHandler = Handler(Looper.getMainLooper())
     private val rectangleShape: Any? by lazy {
@@ -85,6 +97,7 @@ object OneUiQsGlass {
     fun install(): Int {
         var hooks = Scope.entries.sumOf { wrap(it) }
         if (hooks == 0) return 0
+        hooks += installContainers()
 
         HookEnv.findClass(CLIP_KT)?.declaredMethods?.firstOrNull { it.name == "clip" && it.parameterTypes.size == 2 }
             ?.intercept { chain ->
@@ -108,6 +121,54 @@ object OneUiQsGlass {
             }
         }?.let { hooks++ }
         return hooks
+    }
+
+    /**
+     * Containers have no background of their own: SpannableGridTile gives each grid item
+     * Modifier.seeThrough(), which shows the panel behind it. We add the glass on that modifier
+     * for container items, rounded like Samsung does: min(cell width, cell height) / 2.
+     */
+    private fun installContainers(): Int {
+        var hooks = HookEnv.findClass(GRID_TILE_KT).hookMatching(Regex("SpannableGridTile-.*")) { chain ->
+            val args = chain.args
+            val deque = containers.get()
+            deque.addLast(if (isContainer(args.getOrNull(2))) cellRadius(args.firstOrNull()) else null)
+            try {
+                chain.proceed()
+            } finally {
+                deque.removeLastOrNull()
+            }
+        }
+        if (hooks == 0) return 0
+        HookEnv.findClass(SEE_THROUGH_KT)?.declaredMethods?.firstOrNull { it.name == "seeThrough" && it.parameterTypes.size == 2 }
+            ?.intercept { chain ->
+                val result = chain.proceed()
+                val radius = containers.get().lastOrNull() ?: return@intercept result
+                if (result == null || !GlassConfig.tilesActive) return@intercept result
+                OneUiLog.once("qs.CONTAINER")
+                val drawer = ComposeModifiers.proxy("OneUiQsGlass.CONTAINER") { drawScope ->
+                    if (!GlassConfig.tilesActive) return@proxy
+                    val surface = GlassConfig.surface(PrefKeys.TILES)
+                    val dim = ColorUtils.setAlphaComponent(Color.BLACK, (GlassConfig.tileTint * CONTAINER_DIM * 255).roundToInt().coerceIn(0, 255))
+                    Guard.run("OneUiQsGlass.CONTAINER", Unit) {
+                        ComposeLiquidGlass.drawRounded(drawScope, radius, surface.blurRadiusPx, dim, surface.style)
+                        Unit
+                    }
+                } ?: return@intercept result
+                ComposeModifiers.drawBehind(result, drawer) ?: result
+            }?.let { hooks++ }
+        return hooks
+    }
+
+    // BrightBarWithTile, VolumeBar... extend the base container types, so walk the class chain.
+    private fun isContainer(item: Any?): Boolean =
+        generateSequence(item?.javaClass) { it.superclass }.any { it.simpleName in CONTAINER_ITEMS }
+
+    private fun cellRadius(scope: Any?): Float? {
+        val info = scope?.field("spannableGridState")?.call("getLayoutInfo") ?: return null
+        val width = info.field("cellWidth") as? Float ?: return null
+        val height = info.field("cellHeight") as? Float ?: return null
+        return if (width > 0f && height > 0f) minOf(width, height) / 2f else null
     }
 
     fun refresh() {

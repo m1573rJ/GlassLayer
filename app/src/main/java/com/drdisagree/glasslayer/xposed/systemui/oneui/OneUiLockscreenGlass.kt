@@ -4,9 +4,11 @@ import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.view.View
 import android.view.ViewGroup
+import android.widget.TextView
 import com.drdisagree.glasslayer.data.source.PrefKeys
 import com.drdisagree.glasslayer.xposed.hook.HookEnv
 import com.drdisagree.glasslayer.xposed.hook.hookAllAfter
+import com.drdisagree.glasslayer.xposed.systemui.ClockViews
 import com.drdisagree.glasslayer.xposed.systemui.GlassConfig
 import com.drdisagree.glasslayer.xposed.systemui.LockscreenClockGlass
 import com.drdisagree.glasslayer.xposed.systemui.SystemUiModule
@@ -89,9 +91,25 @@ object OneUiLockscreenGlass {
             OneUiLog.once("lock.clock") { "view=${view.javaClass.name}" }
             // Digits are empty when the plugin first attaches, so keep looking; already-watched views are skipped.
             LockscreenClockGlass.watchCustom(view)
+            logClock(view)
             return
         }
         if (view is ViewGroup) for (i in 0 until view.childCount) scanClocks(view.getChildAt(i))
+    }
+
+    // Report what the clock detector sees, once digits are there, so a miss can be fixed from a report.
+    private fun logClock(clock: View) {
+        val texts = mutableListOf<TextView>()
+        fun walk(v: View) {
+            if (v is TextView) texts += v
+            if (v is ViewGroup) for (i in 0 until v.childCount) walk(v.getChildAt(i))
+        }
+        walk(clock)
+        if (texts.none { !it.text.isNullOrBlank() }) return
+        val found = mutableListOf<View>().also { ClockViews.collect(clock, it) }
+        OneUiLog.once("lock.clock.scan") {
+            "found=${found.size} texts=" + texts.take(8).joinToString { "${it.javaClass.simpleName}:'${it.text}'" }
+        }
     }
 
     private fun isClock(view: View): Boolean {
