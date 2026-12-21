@@ -20,6 +20,7 @@ import java.util.WeakHashMap
 object BackGestureGlass {
 
     private const val BACK_PANEL = "${SystemUiModule.PACKAGE}.navigationbar.gestural.BackPanel"
+    private const val SAMSUNG_BACK_PANEL = "${SystemUiModule.PACKAGE}.navigationbar.gestural.SamsungBackPanel"
     private const val POSITION = "pos"
     private const val RADII = 8
 
@@ -30,11 +31,16 @@ object BackGestureGlass {
     private var filterTint = Float.NaN
     private var filter: ColorMatrixColorFilter? = null
 
-    fun install(): Int = HookEnv.findClass(BACK_PANEL).hookAllBefore("onDraw") { chain ->
-        val panel = chain.thisObject as? View ?: return@hookAllBefore
-        val canvas = chain.args.firstOrNull() as? Canvas ?: return@hookAllBefore
-        panels.add(panel)
-        Guard.run("BackGestureGlass.panel", Unit) { drawPanel(panel, canvas) }
+    // One UI draws with SamsungBackPanel, a BackPanel subclass that overrides onDraw with the same
+    // fields, so the hook goes on both.
+    fun install(): Int = listOf(BACK_PANEL, SAMSUNG_BACK_PANEL).sumOf { name ->
+        HookEnv.findClass(name).hookAllBefore("onDraw") { chain ->
+            val panel = chain.thisObject as? View ?: return@hookAllBefore
+            val canvas = chain.args.firstOrNull() as? Canvas ?: return@hookAllBefore
+            if (name == BACK_PANEL && panel.javaClass.name == SAMSUNG_BACK_PANEL) return@hookAllBefore
+            panels.add(panel)
+            Guard.run("BackGestureGlass.panel", Unit) { drawPanel(panel, canvas) }
+        }
     }
 
     fun refresh() {
