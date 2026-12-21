@@ -31,6 +31,7 @@ object OneUiLauncherGlass {
     private const val FOLDER_BLUR = "blur_background"
     private const val FOLDER_STROKE = "stroke_background"
     private const val FOLDER_RADIUS_DP = 28f
+    private const val POPUP_RADIUS_DP = 26f
     private const val FILL = 0x33808080
     private const val PLATE = 0xFF808080.toInt()
 
@@ -43,7 +44,15 @@ object OneUiLauncherGlass {
     private val plates = WeakHashMap<View, GradientDrawable>()
 
     fun install(): Int {
-        return Activity::class.java.hookAllAfter("onPostResume") { chain, _ ->
+        // Overflow menus ("Ordenar", "Configurações") are PopupWindows: glass their frame.
+        val popups = listOf("showAsDropDown", "showAtLocation").sumOf { name ->
+            android.widget.PopupWindow::class.java.hookAllAfter(name) { chain, _ ->
+                val popup = chain.thisObject as? android.widget.PopupWindow ?: return@hookAllAfter
+                val frame = popup.contentView?.rootView ?: return@hookAllAfter
+                frame.post { popupFrame(frame) }
+            }
+        }
+        return popups + Activity::class.java.hookAllAfter("onPostResume") { chain, _ ->
             val activity = chain.thisObject as? Activity ?: return@hookAllAfter
             if (activity.packageName != PACKAGE && activity.packageName != FINDER) return@hookAllAfter
             ClockWallpaper.preferHome = true
@@ -74,6 +83,13 @@ object OneUiLauncherGlass {
         if (view.isShown && view.width > 0 && view.context.packageName == FINDER) finderPanel(view)
         if (view.javaClass.simpleName in ICON_VIEWS && view.isShown && view.width > 0) clearGlass(view)
         if (view is ViewGroup) for (i in 0 until view.childCount) scan(view.getChildAt(i))
+    }
+
+    private fun popupFrame(frame: View) {
+        val radius = runCatching { SolidShapes.of(frame.background)?.cornerRadius }.getOrNull()?.takeIf { it > 0f }
+            ?: (POPUP_RADIUS_DP * frame.resources.displayMetrics.density)
+        OneUiLog.once("launcher.popup") { "${frame.javaClass.simpleName} ${frame.width}x${frame.height} bg=${frame.background?.javaClass?.simpleName} r=$radius" }
+        glass(frame, radius)
     }
 
     private fun finderPanel(view: View) {

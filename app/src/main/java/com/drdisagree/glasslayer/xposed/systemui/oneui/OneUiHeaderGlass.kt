@@ -4,8 +4,14 @@ import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.view.View
 import com.drdisagree.glasslayer.data.source.PrefKeys
+import com.drdisagree.glasslayer.xposed.compose.ComposeModifiers
+import com.drdisagree.glasslayer.xposed.compose.ComposeToolkit
+import com.drdisagree.glasslayer.xposed.glass.ComposeLiquidGlass
+import com.drdisagree.glasslayer.xposed.hook.Guard
 import com.drdisagree.glasslayer.xposed.hook.HookEnv
 import com.drdisagree.glasslayer.xposed.hook.hookAllAfter
+import com.drdisagree.glasslayer.xposed.hook.hookMatching
+import com.drdisagree.glasslayer.xposed.hook.proceedWithArgs
 import com.drdisagree.glasslayer.xposed.systemui.GlassConfig
 import com.drdisagree.glasslayer.xposed.systemui.SystemUiModule
 import com.drdisagree.glasslayer.xposed.systemui.ViewGlassUnderlay
@@ -24,7 +30,45 @@ object OneUiHeaderGlass {
 
     private val ovals = WeakHashMap<View, GradientDrawable>()
 
-    fun install(): Int = CLASSES.sumOf { name ->
+    // One UI 8.5 draws the header in Compose: SecQuickSettingHeaderKt.HeaderButton (edit, power,
+    // settings) and MumHeaderButton. Inside one, the first clickable modifier is the button; a
+    // circle of glass is drawn behind it.
+    private const val HEADER_KT = "${SystemUiModule.PACKAGE}.samsung.quicksetting.ui.panel.SecQuickSettingHeaderKt"
+    private const val CLICKABLE_KT = "androidx.compose.foundation.ClickableKt"
+    private var depth = 0
+    private var applied = false
+
+    fun install(): Int = installViews() + installCompose()
+
+    private fun installCompose(): Int {
+        var hooks = HookEnv.findClass(HEADER_KT).hookMatching(Regex("(Mum)?HeaderButton")) { chain ->
+            OneUiLog.once("qs.header.compose")
+            depth++
+            val outer = applied
+            applied = false
+            try { chain.proceed() } finally { depth--; applied = outer }
+        }
+        hooks += HookEnv.findClass(CLICKABLE_KT).hookMatching(Regex("(combinedC|c)lickable.*")) { chain ->
+            val circle = ComposeToolkit.circleShape
+            if (depth <= 0 || applied || circle == null || chain.args.firstOrNull() == null) return@hookMatching chain.proceed()
+            applied = true
+            chain.proceedWithArgs { values ->
+                val drawer = ComposeModifiers.proxy("OneUiHeaderGlass.draw") { scope -> draw(scope, circle) }
+                drawer?.let { ComposeModifiers.drawBehind(values[0]!!, it) }?.let { values[0] = it }
+            }
+        }
+        return hooks
+    }
+
+    private fun draw(drawScope: Any, shape: Any) {
+        if (!GlassConfig.footerActive) return
+        val surface = GlassConfig.surface(PrefKeys.FOOTER)
+        Guard.run("OneUiHeaderGlass.compose", Unit) {
+            ComposeLiquidGlass.draw(drawScope, shape, surface.blurRadiusPx, android.graphics.Color.TRANSPARENT, surface.style)
+        }
+    }
+
+    private fun installViews(): Int = CLASSES.sumOf { name ->
         HookEnv.findClass("$BUTTONS.$name").hookAllAfter("onFinishInflate") { chain, _ ->
             val view = chain.thisObject as? View ?: return@hookAllAfter
             OneUiLog.once("qs.header")
