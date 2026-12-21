@@ -19,6 +19,7 @@ internal object OneUiNowBarGlass {
     private const val CARD_SUFFIX = "CardView"
     private const val CARD_PREFIX = "NowBar"
     private const val GRADIENT = "CardGradientView"
+    private const val LIGHTING = "MediaLightingView"
     private const val FILL = 0x33FFFFFF
 
     private val shapes = WeakHashMap<View, GradientDrawable>()
@@ -50,7 +51,11 @@ internal object OneUiNowBarGlass {
         // Samsung repaints the card from each new album art after we clear it, so clear it again
         // right before every frame (one reflective call per frame, lock screen only).
         card.viewTreeObserver.addOnPreDrawListener {
-            if (GlassConfig.mediaActive) clearCards(card)
+            if (GlassConfig.mediaActive) {
+                clearCards(card)
+                // Samsung animates the glow's alpha back in; fade it again before each frame.
+                fadeGradient(card, 0f)
+            }
             true
         }
         OneUiLog.once("lock.nowbar.tree") { tree(card, 0).joinToString() }
@@ -94,7 +99,10 @@ internal object OneUiNowBarGlass {
     }
 
     private fun fadeGradient(view: View, alpha: Float) {
-        if (view.javaClass.simpleName.endsWith(GRADIENT)) view.alpha = alpha
+        // MediaLightingView is the album-art colour glow behind the media pill (name found in
+        // teamallgit/ColorOS-MusicPlayer-OneUI, which hides it for its own frosted card).
+        val name = view.javaClass.simpleName
+        if (name.endsWith(GRADIENT) || name == LIGHTING) view.alpha = alpha
         // The pill's colour can also be a full-bleed, blurred copy of the album art behind the
         // content; the small round cover is left alone.
         val parent = view.parent as? View
