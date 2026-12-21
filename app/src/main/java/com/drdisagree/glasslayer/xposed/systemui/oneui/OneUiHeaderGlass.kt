@@ -35,6 +35,7 @@ object OneUiHeaderGlass {
     // circle of glass is drawn behind it.
     private const val HEADER_KT = "${SystemUiModule.PACKAGE}.samsung.quicksetting.ui.panel.SecQuickSettingHeaderKt"
     private const val CLICKABLE_KT = "androidx.compose.foundation.ClickableKt"
+    private const val CIRCLE_SCALE = 0.78f
     private var depth = 0
     private var applied = false
 
@@ -64,7 +65,17 @@ object OneUiHeaderGlass {
         if (!GlassConfig.footerActive) return
         val surface = GlassConfig.surface(PrefKeys.FOOTER)
         Guard.run("OneUiHeaderGlass.compose", Unit) {
-            ComposeLiquidGlass.draw(drawScope, shape, surface.blurRadiusPx, android.graphics.Color.TRANSPARENT, surface.style)
+            // The clickable area is the touch target, larger than the button; a circle that big ran
+            // into the notification panel. Glass a centred circle of the icon's own size instead.
+            val packed = ComposeToolkit.drawSize(drawScope) ?: return@run
+            val w = Float.fromBits((packed ushr 32).toInt())
+            val h = Float.fromBits(packed.toInt())
+            val d = minOf(w, h) * CIRCLE_SCALE
+            val r = d / 2f
+            ComposeLiquidGlass.drawSegment(
+                drawScope, 0, (w - d) / 2f, (h - d) / 2f, d, d, FloatArray(8) { r },
+                surface.blurRadiusPx, android.graphics.Color.TRANSPARENT, surface.style
+            )
         }
     }
 

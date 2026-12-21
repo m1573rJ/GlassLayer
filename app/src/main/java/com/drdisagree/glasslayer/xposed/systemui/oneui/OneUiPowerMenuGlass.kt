@@ -1,11 +1,15 @@
 package com.drdisagree.glasslayer.xposed.systemui.oneui
 
+import android.graphics.drawable.GradientDrawable
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
 import com.drdisagree.glasslayer.xposed.hook.HookEnv
 import com.drdisagree.glasslayer.xposed.hook.hookAllAfter
+import com.drdisagree.glasslayer.data.source.PrefKeys
 import com.drdisagree.glasslayer.xposed.systemui.GlassConfig
+import com.drdisagree.glasslayer.xposed.systemui.SolidShapes
+import com.drdisagree.glasslayer.xposed.systemui.ViewGlassUnderlay
 
 /**
  * Liquid glass for the One UI power menu.
@@ -26,17 +30,20 @@ object OneUiPowerMenuGlass {
         OneUiLog.once("power.item") { "icon=${icon?.javaClass?.name} bg=${icon?.background?.javaClass?.name} img=${icon?.drawable?.javaClass?.simpleName} layer=${icon?.layerType}" }
         OneUiLog.once("power.tree") { root?.let { tree(it, 0).joinToString() } ?: "none" }
         if (!GlassConfig.powerMenuActive) return@hookAllAfter
-        // Same clear glass as the drawer search (refracts the wallpaper): a faint neutral plate so
-        // the opaque glyph or label stands out on it. Samsung's colour is neutralised to white.
-        val target = icon ?: root?.let(::withAnyBackground) ?: return@hookAllAfter
-        val plate = (icon?.drawable?.mutate() as? android.graphics.drawable.LayerDrawable)
-            ?.takeIf { it.numberOfLayers > 1 }?.getDrawable(0) ?: target.background?.mutate()
-        plate?.colorFilter = android.graphics.PorterDuffColorFilter(android.graphics.Color.WHITE, android.graphics.PorterDuff.Mode.SRC_IN)
-        plate?.alpha = PLATE_ALPHA
-        com.drdisagree.glasslayer.xposed.systemui.LockscreenClockGlass.watch(target) { GlassConfig.powerMenuActive }
+        // The circle is the GradientDrawable behind the glyph (see power.tree). Live glass behind
+        // it, like the quick panel tiles, so the glyph stays drawn on top; Samsung's colour becomes
+        // a faint white tint.
+        val circle = icon?.takeIf { it.background != null } ?: root?.let(::withAnyBackground) ?: return@hookAllAfter
+        if (SolidShapes.of(circle.background) != null) {
+            (circle.background.mutate() as? GradientDrawable)?.setColor(FILL)
+        } else {
+            circle.background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(FILL) }
+        }
+        ViewGlassUnderlay.attach(circle, PrefKeys.POWER_MENU, { GlassConfig.powerMenuActive }, { GlassConfig.powerMenuTint })
+        ViewGlassUnderlay.attachPress(circle) { GlassConfig.powerMenuActive }
     }
 
-    private const val PLATE_ALPHA = 64
+    private const val FILL = 0x33FFFFFF
 
     private fun tree(view: View, depth: Int): List<String> {
         val own = listOf("${"-".repeat(depth)}${view.javaClass.simpleName}:${view.background?.javaClass?.simpleName}")

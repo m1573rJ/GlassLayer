@@ -6,6 +6,8 @@ import android.view.View
 import android.view.ViewGroup
 import com.drdisagree.glasslayer.data.source.PrefKeys
 import com.drdisagree.glasslayer.xposed.hook.hookAllAfter
+import com.drdisagree.glasslayer.xposed.hook.intercept
+import com.drdisagree.glasslayer.xposed.systemui.ClockEffectGuard
 import com.drdisagree.glasslayer.xposed.systemui.ClockWallpaper
 import com.drdisagree.glasslayer.xposed.systemui.GlassConfig
 import com.drdisagree.glasslayer.xposed.systemui.LockscreenClockGlass
@@ -27,6 +29,7 @@ object OneUiLauncherGlass {
     // "clear_all"; the drawer search box is "app_search_edit_text_container".
     private const val SEARCH_PILL = "app_search_edit_text_container"
     private val BUTTONS = setOf("more_icon_button", "clear_all", "moreoption")
+    private const val SETTLE_MS = 100L
     private const val FOLDER_COLOR = "colorbackground"
     private const val FOLDER_BLUR = "blur_background"
     private const val FOLDER_STROKE = "stroke_background"
@@ -51,7 +54,15 @@ object OneUiLauncherGlass {
                 frame.post { popupFrame(frame) }
             }
         }
-        return popups + Activity::class.java.hookAllAfter("onPostResume") { chain, _ ->
+        // One UI Home resets render effects on its icons, which wiped the glass. Keep ours: drop
+        // resets on icons we glass, unless the clock glass itself is the caller.
+        val guard = runCatching {
+            View::class.java.getDeclaredMethod("setRenderEffect", android.graphics.RenderEffect::class.java).intercept { chain ->
+                val view = chain.thisObject as? View
+                if (view != null && view in clear && !ClockEffectGuard.applying && GlassConfig.launcherActive) null else chain.proceed()
+            }
+        }.getOrNull()
+        return (if (guard != null) 1 else 0) + popups + Activity::class.java.hookAllAfter("onPostResume") { chain, _ ->
             val activity = chain.thisObject as? Activity ?: return@hookAllAfter
             if (activity.packageName != PACKAGE && activity.packageName != FINDER) return@hookAllAfter
             ClockWallpaper.preferHome = true
@@ -61,7 +72,10 @@ object OneUiLauncherGlass {
         }
     }
 
-    private fun scan(view: View) {
+    private fun scan(view: View, inFinder: Boolean = false) {
+        val name = view.javaClass.simpleName
+        // Finder (the search screen) runs inside One UI Home: FinderSearchView and its siblings.
+        val finder = inFinder || name.startsWith("Finder")
         if (view.isShown && view.width > 0) {
             val id = idName(view)
             if (id?.contains("search") == true) OneUiLog.once("launcher.id.$id") {
@@ -79,9 +93,20 @@ object OneUiLauncherGlass {
             if (id == FOLDER_BLUR) clearPanel(view, folderRadius(view))
         }
         // Search panels and chips are rounded solid shapes; glass them like the folder card.
-        if (view.isShown && view.width > 0 && view.context.packageName == FINDER) finderPanel(view)
-        if (view.javaClass.simpleName in ICON_VIEWS && view.isShown && view.width > 0) clearGlass(view)
-        if (view is ViewGroup) for (i in 0 until view.childCount) scan(view.getChildAt(i))
+        if (view.isShown && view.width > 0 && (finder || view.context.packageName == FINDER)) finderPanel(view)
+        // Diagnostics: what the folder card and the overflow menu are made of on this build.
+        if (view.isShown && view.width > 0 && (name.contains("Folder") && name !in ICON_VIEWS || name.contains("Popup") || name.contains("Option"))) {
+            OneUiLog.once("launcher.tree.$name") { tree(view, 0).joinToString() }
+        }
+        if (finder && !inFinder) OneUiLog.once("launcher.finder.$name") { tree(view.parent as? View ?: view, 0).joinToString() }
+        if (name in ICON_VIEWS && view.isShown && view.width > 0) clearGlass(view)
+        if (view is ViewGroup) for (i in 0 until view.childCount) scan(view.getChildAt(i), finder)
+    }
+
+    private fun tree(view: View, depth: Int): List<String> {
+        val own = listOf("${"-".repeat(depth)}${view.javaClass.simpleName}#${idName(view)}:${view.background?.javaClass?.simpleName}")
+        if (view !is ViewGroup || depth >= 4) return own
+        return own + (0 until view.childCount).flatMap { tree(view.getChildAt(it), depth + 1) }
     }
 
     private fun popupFrame(frame: View) {
@@ -115,7 +140,7 @@ object OneUiLauncherGlass {
     private fun clearGlass(view: View) {
         if (!clear.add(view)) return
         OneUiLog.once("launcher.clear.${view.javaClass.simpleName}") { "${view.width}x${view.height} layer=${view.layerType} hw=${view.isHardwareAccelerated}" }
-        LockscreenClockGlass.watch(view) { GlassConfig.launcherActive }
+        LockscreenClockGlass.watch(view, SETTLE_MS) { GlassConfig.launcherActive }
     }
 
     // The folder card's corners come from its stroke layer, a rounded GradientDrawable.

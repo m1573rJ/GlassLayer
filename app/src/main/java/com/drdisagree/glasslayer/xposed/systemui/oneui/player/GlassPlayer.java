@@ -1793,6 +1793,8 @@ public class GlassPlayer {
         GlassMusicCardView.GlassConfig c = new GlassMusicCardView.GlassConfig();
         c.hideFingerprintUi = false;
         c.hideChargingText = false;
+        // Keep the user's lock screen wallpaper; the cover only shows inside the card.
+        c.fullscreenArt = false;
         currentConfig = c;
     }
 

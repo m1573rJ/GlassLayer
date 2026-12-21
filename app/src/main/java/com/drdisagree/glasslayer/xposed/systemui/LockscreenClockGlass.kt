@@ -230,9 +230,11 @@ object LockscreenClockGlass {
         }
         face.failures = 0
         val shader = face.shader ?: RuntimeShader(ClockGlassShader.SOURCE)
-        view.setRenderEffect(
-            ClockGlassShader.effect(shader, backdrop, mask, short, density, current.refraction, current.reflection, current.rim, current.tint)
-        )
+        ClockEffectGuard.ours {
+            view.setRenderEffect(
+                ClockGlassShader.effect(shader, backdrop, mask, short, density, current.refraction, current.reflection, current.rim, current.tint)
+            )
+        }
 
         face.shader = shader
         face.backdrop = backdrop

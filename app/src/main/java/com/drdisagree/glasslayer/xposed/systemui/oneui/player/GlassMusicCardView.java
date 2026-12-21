@@ -171,6 +171,20 @@ public class GlassMusicCardView extends FrameLayout {
     private final ImageView cosBtnNext;
     private final ImageView cosBtnOutput;
     private final View aodDimOverlay;
+
+    // Collapsed pill, sized and placed like the stock Now Bar media pill; a tap expands it into
+    // the full card, as the Now Bar does.
+    private static final int PILL_WIDTH_DP = 226;
+    private static final int PILL_HEIGHT_DP = 60;
+    private static final int PILL_BOTTOM_DP = 190;
+    private static final int CARD_BOTTOM_DP = 118;
+    private static final int CARD_SIDE_DP = 16;
+    private final LinearLayout pillRow;
+    private final LinearLayout colorOsContainer;
+    private final ImageView pillArt;
+    private final TextView pillTitle;
+    private final ImageView pillPlayPause;
+    private boolean expanded = false;
     private float currentDozeAmount = 0f;
 
     public GlassMusicCardView(Context context, boolean isPreview) {
@@ -220,7 +234,7 @@ public class GlassMusicCardView extends FrameLayout {
         ));
 
         // 2. ColorOS 16/17 + Apple Liquid Glass Foreground Content
-        LinearLayout colorOsContainer = new LinearLayout(context);
+        colorOsContainer = new LinearLayout(context);
         colorOsContainer.setOrientation(LinearLayout.VERTICAL);
         colorOsContainer.setGravity(Gravity.CENTER_HORIZONTAL);
         colorOsContainer.setPadding(dp(20), dp(14), dp(20), dp(13));
@@ -355,6 +369,60 @@ public class GlassMusicCardView extends FrameLayout {
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT
         ));
 
+        pillRow = new LinearLayout(context);
+        pillRow.setOrientation(LinearLayout.HORIZONTAL);
+        pillRow.setGravity(Gravity.CENTER_VERTICAL);
+        pillRow.setPadding(dp(10), 0, dp(10), 0);
+
+        pillArt = new ImageView(context);
+        pillArt.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        pillArt.setOutlineProvider(new ViewOutlineProvider() {
+            @Override
+            public void getOutline(View view, Outline outline) {
+                outline.setOval(0, 0, view.getWidth(), view.getHeight());
+            }
+        });
+        pillArt.setClipToOutline(true);
+        pillRow.addView(pillArt, new LinearLayout.LayoutParams(dp(40), dp(40)));
+
+        pillTitle = new TextView(context);
+        pillTitle.setTextColor(Color.WHITE);
+        pillTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+        pillTitle.setTypeface(createWeightTypeface(600));
+        pillTitle.setSingleLine(true);
+        pillTitle.setEllipsize(TextUtils.TruncateAt.MARQUEE);
+        pillTitle.setMarqueeRepeatLimit(-1);
+        pillTitle.setSelected(true);
+        pillTitle.setShadowLayer(dp(3), 0f, dp(1), Color.parseColor("#38000000"));
+        LinearLayout.LayoutParams pillTitleLp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        pillTitleLp.setMarginStart(dp(10));
+        pillTitleLp.setMarginEnd(dp(4));
+        pillRow.addView(pillTitle, pillTitleLp);
+
+        pillPlayPause = new ImageView(context);
+        pillPlayPause.setImageDrawable(MediaVectorIcons.playPause(Color.WHITE, true));
+        pillPlayPause.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+        pillPlayPause.setPadding(dp(9), dp(9), dp(9), dp(9));
+        attachPressBounce(pillPlayPause);
+        pillPlayPause.setOnClickListener(v -> togglePlayPause());
+        pillRow.addView(pillPlayPause, new LinearLayout.LayoutParams(dp(40), dp(40)));
+
+        ImageView pillNext = new ImageView(context);
+        pillNext.setImageDrawable(MediaVectorIcons.nextSkip(Color.WHITE, true));
+        pillNext.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+        pillNext.setPadding(dp(9), dp(9), dp(9), dp(9));
+        attachPressBounce(pillNext);
+        pillNext.setOnClickListener(v -> {
+            if (activeController != null) {
+                try { activeController.getTransportControls().skipToNext(); } catch (Throwable ignored) {}
+            }
+        });
+        pillRow.addView(pillNext, new LinearLayout.LayoutParams(dp(40), dp(40)));
+
+        glassBodyFrame.addView(pillRow, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, dp(PILL_HEIGHT_DP)
+        ));
+
         // 3. AOD burn-in protection & OLED dimming overlay
         aodDimOverlay = new View(context) {
             @Override
@@ -376,8 +444,42 @@ public class GlassMusicCardView extends FrameLayout {
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT
         ));
 
-        setOnClickListener(v -> launchSessionActivity());
+        setOnClickListener(v -> setExpanded(!expanded));
         applyConfig(config);
+        applyMode();
+    }
+
+    /** Pill (stock Now Bar size and place) or full card. */
+    public void setExpanded(boolean expand) {
+        if (expanded == expand) return;
+        expanded = expand;
+        applyMode();
+    }
+
+    private void applyMode() {
+        pillRow.setVisibility(expanded ? View.GONE : View.VISIBLE);
+        colorOsContainer.setVisibility(expanded ? View.VISIBLE : View.GONE);
+        config.cornerRadiusDp = expanded ? 28 : PILL_HEIGHT_DP / 2;
+        applyConfig(config);
+        int pad = dp(OUTER_SHADOW_PAD_DP);
+        if (getLayoutParams() instanceof FrameLayout.LayoutParams) {
+            FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) getLayoutParams();
+            lp.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
+            lp.width = expanded ? FrameLayout.LayoutParams.MATCH_PARENT : dp(PILL_WIDTH_DP) + pad * 2;
+            int side = expanded ? Math.max(0, dp(CARD_SIDE_DP) - pad) : 0;
+            int bottom = Math.max(0, dp(expanded ? CARD_BOTTOM_DP : PILL_BOTTOM_DP) - pad);
+            lp.setMargins(side, 0, side, bottom);
+            setLayoutParams(lp);
+        }
+        lastEffectW = -1;
+        post(this::refreshBlurEngine);
+    }
+
+    @Override
+    public void setVisibility(int visibility) {
+        // The Now Bar folds back to its pill when the lock screen goes away; so does this card.
+        if (visibility != View.VISIBLE && expanded) setExpanded(false);
+        super.setVisibility(visibility);
     }
 
     public void setDozeAmount(float amount) {
@@ -444,6 +546,7 @@ public class GlassMusicCardView extends FrameLayout {
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
         post(() -> {
+            applyMode();
             updateInternalArtMatrix();
             refreshBlurEngine();
         });
@@ -787,7 +890,7 @@ public class GlassMusicCardView extends FrameLayout {
     private void refreshBlurEngine() {
         final float radiusPx = dp(config.cornerRadiusDp);
         final int blurR = Math.max(18, Math.min(120, config.blurRadius));
-        final boolean showInternalArt = currentAlbumArt != null && (config.fullscreenArt || isPreview);
+        final boolean showInternalArt = currentAlbumArt != null;
 
         if (showInternalArt) {
             if (!isPreview) {
@@ -947,6 +1050,9 @@ public class GlassMusicCardView extends FrameLayout {
         cosTitle.setText(title);
         cosArtist.setText(artist);
         cosBtnPlayPause.setImageDrawable(MediaVectorIcons.playPause(Color.WHITE, isPlaying));
+        pillPlayPause.setImageDrawable(MediaVectorIcons.playPause(Color.WHITE, isPlaying));
+        pillTitle.setText(TextUtils.isEmpty(artist) ? title : title + " \u2022 " + artist);
+        pillArt.setImageBitmap(albumArt);
 
         refreshBlurEngine();
         updateSeekProgress(this.currentPositionMs, this.trackDurationMs);
