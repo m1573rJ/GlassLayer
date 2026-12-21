@@ -95,6 +95,12 @@ internal object OneUiNowBarGlass {
 
     private fun fadeGradient(view: View, alpha: Float) {
         if (view.javaClass.simpleName.endsWith(GRADIENT)) view.alpha = alpha
+        // The pill's colour can also be a full-bleed, blurred copy of the album art behind the
+        // content; the small round cover is left alone.
+        val parent = view.parent as? View
+        if (view is android.widget.ImageView && parent != null && parent.width > 0 &&
+            view.width >= parent.width * 9 / 10 && view.height >= parent.height * 9 / 10
+        ) view.alpha = alpha
         if (view is ViewGroup) for (i in 0 until view.childCount) fadeGradient(view.getChildAt(i), alpha)
     }
 
