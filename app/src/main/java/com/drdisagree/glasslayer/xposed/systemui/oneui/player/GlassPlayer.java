@@ -192,7 +192,6 @@ public class GlassPlayer {
         return mediaCallback;
     }
 
-    @Override
     /** Lock screen media card, behind the "Media" switch (read at SystemUI start). */
     public static int installAll() {
         if (!com.drdisagree.glasslayer.xposed.systemui.GlassConfig.INSTANCE.getMedia()) return 0;
