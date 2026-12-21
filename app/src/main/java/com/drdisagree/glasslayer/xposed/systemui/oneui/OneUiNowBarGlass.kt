@@ -67,8 +67,20 @@ internal object OneUiNowBarGlass {
         return own + (0 until view.childCount).flatMap { tree(view.getChildAt(it), depth + 1) }
     }
 
+    private fun cardViews(view: View, depth: Int = 0): List<View> {
+        if (view.javaClass.simpleName == "CardView") return listOf(view)
+        if (view !is ViewGroup || depth >= 4) return emptyList()
+        return (0 until view.childCount).flatMap { cardViews(view.getChildAt(it), depth + 1) }
+    }
+
+    private fun cardRadius(card: View): Float? =
+        (card as? ViewGroup)?.let { cardViews(it).firstOrNull() }
+            ?.let { runCatching { it.javaClass.getMethod("getRadius").invoke(it) as? Float }.getOrNull() }
+            ?.takeIf { it > 0f }
+
+    // The expanded player nests its CardViews deeper than the pill does.
     private fun clearCards(card: ViewGroup) {
-        (0 until card.childCount).map(card::getChildAt).filter { it.javaClass.simpleName == "CardView" }.forEach { inner ->
+        (0 until card.childCount).flatMap { cardViews(card.getChildAt(it)) }.forEach { inner ->
             val current = runCatching {
                 (inner.javaClass.getMethod("getCardBackgroundColor").invoke(inner) as? android.content.res.ColorStateList)?.defaultColor
             }.getOrNull()
@@ -88,7 +100,9 @@ internal object OneUiNowBarGlass {
 
     private fun shape(card: View): Drawable {
         val shape = shapes.getOrPut(card) { GradientDrawable().apply { setColor(FILL) } }
-        shape.cornerRadius = card.height / 2f
+        // A capsule only while the card is a pill; the expanded player is a tall card, so use the
+        // CardView's own corner radius there (a capsule turned it into a giant oval).
+        shape.cornerRadius = minOf(card.height / 2f, cardRadius(card) ?: card.height / 2f)
         if (shape.bounds.width() != card.width || shape.bounds.height() != card.height) shape.setBounds(0, 0, card.width, card.height)
         return shape
     }
