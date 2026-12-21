@@ -6,8 +6,6 @@ import android.view.View
 import android.view.ViewGroup
 import com.drdisagree.glasslayer.data.source.PrefKeys
 import com.drdisagree.glasslayer.xposed.hook.hookAllAfter
-import com.drdisagree.glasslayer.xposed.hook.intercept
-import com.drdisagree.glasslayer.xposed.systemui.ClockEffectGuard
 import com.drdisagree.glasslayer.xposed.systemui.ClockWallpaper
 import com.drdisagree.glasslayer.xposed.systemui.GlassConfig
 import com.drdisagree.glasslayer.xposed.systemui.LockscreenClockGlass
@@ -26,7 +24,6 @@ object OneUiLauncherGlass {
     // "clear_all"; the drawer search box is "app_search_edit_text_container".
     private const val SEARCH_PILL = "app_search_edit_text_container"
     private val BUTTONS = setOf("more_icon_button", "clear_all", "moreoption")
-    private const val SETTLE_MS = 100L
     private const val FOLDER_COLOR = "colorbackground"
     private const val FOLDER_BLUR = "blur_background"
     private const val FOLDER_STROKE = "stroke_background"
@@ -41,15 +38,7 @@ object OneUiLauncherGlass {
     private val shapes = WeakHashMap<View, GradientDrawable>()
 
     fun install(): Int {
-        // One UI Home resets render effects on its icons, which wiped the glass. Keep ours: drop
-        // resets on icons we glass, unless the clock glass itself is the caller.
-        val guard = runCatching {
-            View::class.java.getDeclaredMethod("setRenderEffect", android.graphics.RenderEffect::class.java).intercept { chain ->
-                val view = chain.thisObject as? View
-                if (view != null && view in clear && !ClockEffectGuard.applying && GlassConfig.launcherActive) null else chain.proceed()
-            }
-        }.getOrNull()
-        return (if (guard != null) 1 else 0) + Activity::class.java.hookAllAfter("onPostResume") { chain, _ ->
+        return Activity::class.java.hookAllAfter("onPostResume") { chain, _ ->
             val activity = chain.thisObject as? Activity ?: return@hookAllAfter
             if (activity.packageName != PACKAGE) return@hookAllAfter
             ClockWallpaper.preferHome = true
@@ -82,7 +71,7 @@ object OneUiLauncherGlass {
     private fun clearGlass(view: View) {
         if (!clear.add(view)) return
         OneUiLog.once("launcher.clear.${view.javaClass.simpleName}") { "${view.width}x${view.height} layer=${view.layerType} hw=${view.isHardwareAccelerated}" }
-        LockscreenClockGlass.watch(view, SETTLE_MS) { GlassConfig.launcherActive }
+        LockscreenClockGlass.watch(view) { GlassConfig.launcherActive }
     }
 
     // The folder card's corners come from its stroke layer, a rounded GradientDrawable.
