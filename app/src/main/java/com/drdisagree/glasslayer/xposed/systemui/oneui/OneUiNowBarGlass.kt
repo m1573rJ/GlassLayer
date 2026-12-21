@@ -17,7 +17,9 @@ import java.util.WeakHashMap
 internal object OneUiNowBarGlass {
 
     private const val CARD_SUFFIX = "CardView"
-    private const val CARD_PREFIX = "NowBar"
+    // Media only: the charging card grows from the pill inside a much larger view, so a glass
+    // plate on its bounds became a giant capsule around the battery pill.
+    private const val CARD_PREFIX = "NowBarMedia"
     private const val GRADIENT = "CardGradientView"
     private const val LIGHTING = "MediaLightingView"
     private const val FILL = 0x33FFFFFF
