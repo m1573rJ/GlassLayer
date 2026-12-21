@@ -61,6 +61,7 @@ object SystemUiModule {
         "OneUiShelfGlass" to OneUiShelfGlass::install,
         "OneUiChipGlass" to OneUiChipGlass::install,
         "OneUiChargerGlass" to OneUiChargerGlass::install,
+        "OneUiMediaOutputGlass" to com.drdisagree.glasslayer.xposed.systemui.oneui.OneUiMediaOutputGlass::install,
         "GlassPlayer" to com.drdisagree.glasslayer.xposed.systemui.oneui.player.GlassPlayer::installAll
     )
 
