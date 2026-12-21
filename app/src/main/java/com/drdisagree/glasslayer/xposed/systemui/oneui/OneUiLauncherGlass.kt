@@ -117,10 +117,20 @@ object OneUiLauncherGlass {
     }
 
     private fun popupFrame(frame: View) {
-        val radius = runCatching { SolidShapes.of(frame.background)?.cornerRadius }.getOrNull()?.takeIf { it > 0f }
+        // The popup window itself has no background (report: PopupDecorView bg=null); the dark
+        // rounded card is the first view inside it with one, and it covered the glass. Glass that.
+        val card = firstWithBackground(frame) ?: frame
+        val radius = runCatching { SolidShapes.of(card.background)?.cornerRadius }.getOrNull()?.takeIf { it > 0f }
             ?: (POPUP_RADIUS_DP * frame.resources.displayMetrics.density)
-        OneUiLog.once("launcher.popup") { "${frame.javaClass.simpleName} ${frame.width}x${frame.height} bg=${frame.background?.javaClass?.simpleName} r=$radius" }
-        glass(frame, radius)
+        OneUiLog.once("launcher.popup.card") { "${card.javaClass.simpleName}#${idName(card)} ${card.width}x${card.height} bg=${card.background?.javaClass?.simpleName} r=$radius" }
+        glass(card, radius)
+    }
+
+    private fun firstWithBackground(view: View): View? {
+        if (view.background != null) return view
+        if (view !is ViewGroup) return null
+        for (i in 0 until view.childCount) firstWithBackground(view.getChildAt(i))?.let { return it }
+        return null
     }
 
     private fun finderPanel(view: View) {
