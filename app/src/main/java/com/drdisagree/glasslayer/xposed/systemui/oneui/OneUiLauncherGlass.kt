@@ -54,7 +54,7 @@ object OneUiLauncherGlass {
             ClockWallpaper.preferHome = true
             val decor = activity.window?.decorView ?: return@hookAllAfter
             if (!watched.add(decor)) return@hookAllAfter
-            decor.viewTreeObserver.addOnGlobalLayoutListener { scan(decor) }
+            decor.viewTreeObserver.addOnGlobalLayoutListener { OneUiScan.later(decor) { scan(decor) } }
         }
     }
 

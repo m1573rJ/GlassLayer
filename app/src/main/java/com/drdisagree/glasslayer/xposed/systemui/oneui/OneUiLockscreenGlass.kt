@@ -30,6 +30,7 @@ object OneUiLockscreenGlass {
     private const val FACE_WIDGET = "${SystemUiModule.PACKAGE}.facewidget.plugin.FaceWidgetContainerWrapper"
     private const val CLOCK_BASE = "com.samsung.android.uniform.widget.clock.AbsClockView"
     private const val TIME_AREA = "common_time_area"
+    private const val CLOCK_WINDOW = "FaceWidget"
     private const val DATE_BLOCK = "common_time_date_container"
     private val SIDE_KEYS = listOf("delete_button", "emergency_call_button_flex")
     private const val ENTER_KEY = "key_enter_text"
@@ -76,14 +77,14 @@ object OneUiLockscreenGlass {
             // No AbsClockView in this style: let the stock clock detector pick digit views itself.
             if (clocks.isEmpty()) LockscreenClockGlass.watchCustom(container)
             // ponytail: rescans on every layout; a style change swaps the clock view in place.
-            container.viewTreeObserver.addOnGlobalLayoutListener {
+            container.viewTreeObserver.addOnGlobalLayoutListener { OneUiScan.later(container) {
                 // The expanded clock (tap the clock) is a second clock view outside the face widget,
                 // so look across the whole keyguard window.
                 scanClocks(container.rootView)
                 OneUiNowBarGlass.scan(container.rootView)
                 OneUiComplicationGlass.scan(container)
                 // Diagnostic for the moon/weather widgets: what the face widget area is made of.
-                if (container.width > 0) OneUiLog.once("lock.widgets") { widgetNames(container, 0).joinToString() }
+                if (container.width > 0) OneUiLog.once("lock.widgets") { widgetNames(container, 0).joinToString() } }
             }
         }
         // The expanded clock (tap the lock screen clock) lives in a window of its own. Watch every
@@ -91,10 +92,13 @@ object OneUiLockscreenGlass {
         hooks += HookEnv.findClass("android.view.WindowManagerGlobal").hookAllAfter("addView") { chain, _ ->
             val root = chain.args.getOrNull(0) as? View ?: return@hookAllAfter
             val title = (chain.args.getOrNull(1) as? android.view.WindowManager.LayoutParams)?.title?.toString() ?: "?"
-            root.viewTreeObserver.addOnGlobalLayoutListener {
+            // Reports showed the expanded clock in "FaceWidgetDashBoard"; skip the other windows
+            // (shade, volume, status bar...) so they aren't walked on every layout.
+            if (!title.contains(CLOCK_WINDOW, ignoreCase = true)) return@hookAllAfter
+            root.viewTreeObserver.addOnGlobalLayoutListener { OneUiScan.later(root) {
                 val before = clocks.size
                 scanClocks(root)
-                if (clocks.size > before) OneUiLog.once("lock.clock.window.$title") { "root=${root.javaClass.simpleName}" }
+                if (clocks.size > before) OneUiLog.once("lock.clock.window.$title") { "root=${root.javaClass.simpleName}" } }
             }
             OneUiLog.once("window.$title") { "root=${root.javaClass.simpleName}" }
         }
