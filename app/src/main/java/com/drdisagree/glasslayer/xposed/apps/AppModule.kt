@@ -21,11 +21,15 @@ object AppModule {
         "com.android.packageinstaller",
         "com.google.android.inputmethod.latin",
         "com.samsung.android.honeyboard",
-        "com.sec.android.app.launcher"
+        "com.sec.android.app.launcher",
+        "com.samsung.android.biometrics.app.setting"
     )
 
     private val started = AtomicBoolean(false)
-    private val LAUNCHER_INSTALLERS = setOf("ViewGlassUnderlay", "OneUiLauncherGlass")
+    private val ONLY_INSTALLERS = mapOf(
+        "com.sec.android.app.launcher" to setOf("ViewGlassUnderlay", "OneUiLauncherGlass"),
+        "com.samsung.android.biometrics.app.setting" to setOf("OneUiFingerprintGlass")
+    )
 
     private val installers: List<Pair<String, () -> Int>> = listOf(
         "ViewGlassUnderlay" to ViewGlassUnderlay::install,
@@ -36,7 +40,8 @@ object AppModule {
         "InstallerDialogGlass" to InstallerDialogGlass::install,
         "KeyboardGlass" to KeyboardGlass::install,
         "OneUiSettingsGlass" to com.drdisagree.glasslayer.xposed.systemui.oneui.OneUiSettingsGlass::install,
-        "OneUiLauncherGlass" to com.drdisagree.glasslayer.xposed.systemui.oneui.OneUiLauncherGlass::install
+        "OneUiLauncherGlass" to com.drdisagree.glasslayer.xposed.systemui.oneui.OneUiLauncherGlass::install,
+        "OneUiFingerprintGlass" to com.drdisagree.glasslayer.xposed.systemui.oneui.OneUiFingerprintGlass::install
     )
 
     fun claim(): Boolean = started.compareAndSet(false, true)
@@ -59,10 +64,12 @@ object AppModule {
                 HookEnv.log("Refresh failed", throwable)
             }
         }
-        // One UI Home only gets its own targets; the generic button and card hooks were glassing its
-        // toasts and search frame.
-        val launcher = info?.packageName == com.drdisagree.glasslayer.xposed.systemui.oneui.OneUiLauncherGlass.PACKAGE
-        installers.filter { !launcher || it.first in LAUNCHER_INSTALLERS }.forEach { (name, install) ->
+        // One UI Home and the biometrics app only get their own targets; the generic button and
+        // card hooks were glassing the launcher's toasts and search frame.
+        val only = ONLY_INSTALLERS[info?.packageName]
+        installers.filter { (name, _) ->
+            if (only != null) name in only else name !in ONLY_INSTALLERS.values.flatten().toSet() - "ViewGlassUnderlay"
+        }.forEach { (name, install) ->
             try {
                 HookEnv.owner = name
                 val hooks = install()
