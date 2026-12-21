@@ -60,10 +60,7 @@ object OneUiVolumeGlass {
         }
     }
 
-    private fun byName(root: View, name: String): View? {
-        val id = root.resources.getIdentifier(name, "id", SystemUiModule.PACKAGE)
-        return if (id == 0) null else root.findViewById(id)
-    }
+    private fun byName(root: View, name: String): View? = OneUiScan.byId(root, name, SystemUiModule.PACKAGE)
 
     private fun attachCard(card: View) {
         if (GlassConfig.volumePanelActive) card.post { dropSamsungBlur(card) }

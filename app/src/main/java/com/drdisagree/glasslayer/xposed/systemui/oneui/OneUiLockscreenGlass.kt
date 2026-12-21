@@ -64,8 +64,7 @@ object OneUiLockscreenGlass {
                 }
                 // Back and emergency keep the stock bouncer glass, which looks different; match the digits.
                 SIDE_KEYS.forEach { name ->
-                    val id = view.resources.getIdentifier(name, "id", SystemUiModule.PACKAGE)
-                    val key = view.rootView.findViewById<View>(id)?.takeIf { id != 0 && it.width > 0 } ?: return@forEach
+                    val key = OneUiScan.byId(view.rootView, name, SystemUiModule.PACKAGE)?.takeIf { it.width > 0 } ?: return@forEach
                     if (key.width > key.height * 13 / 10) glassPill(key) else glassKey(key)
                 }
             }
@@ -113,12 +112,17 @@ object OneUiLockscreenGlass {
         return hooks
     }
 
+    // Field lookup cached per class: onLayout runs often.
+    private val paintFields = HashMap<Class<*>, List<java.lang.reflect.Field>>()
+
     private fun circlePaints(view: View): List<Pair<String, android.graphics.Paint>> =
-        generateSequence<Class<*>>(view.javaClass) { it.superclass }.takeWhile { it != View::class.java }
-            .flatMap { it.declaredFields.asSequence() }
-            .filter { it.type == android.graphics.Paint::class.java && it.name.contains("circle", ignoreCase = true) }
-            .mapNotNull { f -> runCatching { f.isAccessible = true; (f.get(view) as? android.graphics.Paint)?.let { f.name to it } }.getOrNull() }
-            .toList()
+        paintFields.getOrPut(view.javaClass) {
+            generateSequence<Class<*>>(view.javaClass) { it.superclass }.takeWhile { it != View::class.java }
+                .flatMap { it.declaredFields.asSequence() }
+                .filter { it.type == android.graphics.Paint::class.java && it.name.contains("circle", ignoreCase = true) }
+                .onEach { it.isAccessible = true }
+                .toList()
+        }.mapNotNull { f -> (runCatching { f.get(view) }.getOrNull() as? android.graphics.Paint)?.let { f.name to it } }
 
     // Wide keys (a text "Emergency call") get a capsule instead of a stretched oval.
     private fun glassPill(view: View) {
@@ -142,7 +146,7 @@ object OneUiLockscreenGlass {
     }
 
     private fun enterKeyOf(row: ViewGroup): View? = (0 until row.childCount).map(row::getChildAt).firstOrNull {
-        it.id != View.NO_ID && runCatching { it.resources.getResourceEntryName(it.id) }.getOrNull() == ENTER_KEY
+        OneUiScan.idName(it) == ENTER_KEY
     }
 
     private fun scanClocks(view: View) {
@@ -204,8 +208,7 @@ object OneUiLockscreenGlass {
     }
 
     private fun byName(view: View, target: String): View? {
-        val name = if (view.id == View.NO_ID) null else runCatching { view.resources.getResourceEntryName(view.id) }.getOrNull()
-        if (name == target) return view
+        if (OneUiScan.idName(view) == target) return view
         if (view is ViewGroup) for (i in 0 until view.childCount) byName(view.getChildAt(i), target)?.let { return it }
         return null
     }

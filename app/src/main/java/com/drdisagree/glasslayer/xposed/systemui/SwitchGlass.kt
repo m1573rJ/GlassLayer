@@ -58,9 +58,7 @@ object SwitchGlass {
     private val rimRadii = FloatArray(CORNERS)
     private val mainHandler = Handler(Looper.getMainLooper())
     private val checkedState = intArrayOf(AndroidR.attr.state_checked, AndroidR.attr.state_enabled)
-    private val uncheckedState = intArrayOf(AndroidR.attr.state_enabled)
     private val disabledCheckedState = intArrayOf(AndroidR.attr.state_checked)
-    private val disabledUncheckedState = intArrayOf()
 
     fun install(): Int {
         var hooks = 0

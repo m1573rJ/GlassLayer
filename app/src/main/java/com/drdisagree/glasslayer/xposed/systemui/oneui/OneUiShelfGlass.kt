@@ -28,8 +28,7 @@ object OneUiShelfGlass {
     fun install(): Int = HookEnv.findClass(SHELF).hookAllAfter("onFinishInflate") { chain, _ ->
         val shelf = chain.thisObject as? View ?: return@hookAllAfter
         BUTTON_IDS.forEach { name ->
-            val id = shelf.resources.getIdentifier(name, "id", SystemUiModule.PACKAGE)
-            val button = if (id == 0) null else shelf.findViewById<View>(id)
+            val button = OneUiScan.byId(shelf, name, SystemUiModule.PACKAGE)
             OneUiLog.once("shelf.$name") { "view=${button?.javaClass?.name} bg=${button?.background?.javaClass?.name}" }
             button?.addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ -> glass(v) }
             // Samsung swaps the pill back without a layout pass; recheck before each frame.

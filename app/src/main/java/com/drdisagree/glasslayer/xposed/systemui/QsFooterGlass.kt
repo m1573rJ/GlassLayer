@@ -9,7 +9,6 @@ import com.drdisagree.glasslayer.xposed.compose.ComposeToolkit
 import com.drdisagree.glasslayer.xposed.glass.ComposeLiquidGlass
 import com.drdisagree.glasslayer.xposed.hook.Guard
 import com.drdisagree.glasslayer.xposed.hook.HookEnv
-import com.drdisagree.glasslayer.xposed.hook.call
 import com.drdisagree.glasslayer.xposed.hook.field
 import com.drdisagree.glasslayer.xposed.hook.hookAll
 import com.drdisagree.glasslayer.xposed.hook.hookMatching

@@ -28,8 +28,7 @@ object OneUiChargerGlass {
 
     fun install(): Int = HookEnv.findClass(VIEW).hookAllAfter("onAttachedToWindow") { chain, _ ->
         val pill = chain.thisObject as? ViewGroup ?: return@hookAllAfter
-        val id = pill.resources.getIdentifier(PROGRESS_ID, "id", SystemUiModule.PACKAGE)
-        val progress = if (id == 0) null else pill.findViewById<View>(id)
+        val progress = OneUiScan.byId(pill, PROGRESS_ID, SystemUiModule.PACKAGE)
         pill.post { OneUiLog.once("charger") { "${pill.width}x${pill.height} progress=${progress?.javaClass?.simpleName}" } }
         val active = GlassConfig.chargingRippleActive
         progress?.alpha = if (active) PROGRESS_ALPHA else 1f

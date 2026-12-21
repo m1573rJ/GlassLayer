@@ -25,4 +25,23 @@ internal object OneUiScan {
             block()
         }, wait)
     }
+
+    // Resource entry names, cached: scans run on every layout pass. Keyed by the Resources too,
+    // since a plugin's ids can collide with SystemUI's.
+    private val names = HashMap<Long, String?>()
+
+    fun idName(view: View): String? {
+        val id = view.id
+        if (id == View.NO_ID) return null
+        val key = (System.identityHashCode(view.resources).toLong() shl 32) or (id.toLong() and 0xFFFFFFFFL)
+        return names.getOrPut(key) { runCatching { view.resources.getResourceEntryName(id) }.getOrNull() }
+    }
+
+    private val ids = HashMap<String, Int>()
+
+    /** [View.findViewById] by entry name in [pkg], with the identifier lookup cached. */
+    fun byId(root: View, name: String, pkg: String): View? {
+        val id = ids.getOrPut("$pkg:$name") { root.resources.getIdentifier(name, "id", pkg) }
+        return if (id == 0) null else root.findViewById(id)
+    }
 }

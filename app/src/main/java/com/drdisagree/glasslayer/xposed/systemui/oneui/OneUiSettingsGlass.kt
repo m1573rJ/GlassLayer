@@ -58,6 +58,5 @@ object OneUiSettingsGlass {
         return null
     }
 
-    private fun idName(view: View): String? =
-        if (view.id == View.NO_ID) null else runCatching { view.resources.getResourceEntryName(view.id).lowercase() }.getOrNull()
+    private fun idName(view: View): String? = OneUiScan.idName(view)?.lowercase()
 }

@@ -39,7 +39,6 @@ object OneUiLauncherGlass {
     private val glassed = Collections.newSetFromMap(WeakHashMap<View, Boolean>())
     private val clear = Collections.newSetFromMap(WeakHashMap<View, Boolean>())
     private val ICON_VIEWS = setOf("IconViewImpl", "FolderIconViewImpl")
-    private val idNames = HashMap<Int, String?>()
     private val shapes = WeakHashMap<View, GradientDrawable>()
     private val plates = WeakHashMap<View, GradientDrawable>()
 
@@ -141,9 +140,5 @@ object OneUiLauncherGlass {
 
     // Cached: the tree is walked on every layout pass (scrolling included), and resource name
     // lookups per view per pass were part of the lag.
-    private fun idName(view: View): String? {
-        val id = view.id
-        if (id == View.NO_ID) return null
-        return idNames.getOrPut(id) { runCatching { view.resources.getResourceEntryName(id).lowercase() }.getOrNull() }
-    }
+    private fun idName(view: View): String? = OneUiScan.idName(view)?.lowercase()
 }

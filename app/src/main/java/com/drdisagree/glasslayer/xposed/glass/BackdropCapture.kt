@@ -1,6 +1,5 @@
 package com.drdisagree.glasslayer.xposed.glass
 
-import android.graphics.Bitmap
 import android.graphics.Rect
 import android.os.Handler
 import android.os.HandlerThread
