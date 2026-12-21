@@ -30,6 +30,7 @@ object OneUiVolumeGlass {
 
     private const val CARD_ID = "volume_panel_expand_view_background"
     private const val BLUR_ID = "volume_panel_expand_blur"
+    private const val CARD_SMOKE = 0x661C1C1E
 
     private val pills = Collections.newSetFromMap(WeakHashMap<View, Boolean>())
     private val cards = Collections.newSetFromMap(WeakHashMap<View, Boolean>())
@@ -70,6 +71,9 @@ object OneUiVolumeGlass {
             blur.imageAlpha = if (active) 0 else 255
             blur.background?.alpha = if (active) 0 else 255
         }
+        // With Samsung's blur gone the card was nearly clear and the sliders hard to read: give
+        // its shape a dark smoke, the way the iOS volume sheet sits on a darker glass.
+        if (GlassConfig.volumePanelActive) (card.background?.mutate() as? android.graphics.drawable.GradientDrawable)?.setColor(CARD_SMOKE)
         ViewGlassUnderlay.attach(card, PrefKeys.VOLUME_PANEL, { GlassConfig.volumePanelActive }, { GlassConfig.volumePanelTint })
     }
 

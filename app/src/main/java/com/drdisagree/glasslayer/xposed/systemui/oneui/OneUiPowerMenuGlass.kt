@@ -30,17 +30,28 @@ object OneUiPowerMenuGlass {
         OneUiLog.once("power.item") { "icon=${icon?.javaClass?.name} bg=${icon?.background?.javaClass?.name} img=${icon?.drawable?.javaClass?.simpleName} layer=${icon?.layerType}" }
         OneUiLog.once("power.tree") { root?.let { tree(it, 0).joinToString() } ?: "none" }
         if (!GlassConfig.powerMenuActive) return@hookAllAfter
-        // The circle is the GradientDrawable behind the glyph (see power.tree). Live glass behind
-        // it, like the quick panel tiles, so the glyph stays drawn on top; Samsung's colour becomes
-        // a faint white tint.
-        val circle = icon?.takeIf { it.background != null } ?: root?.let(::withAnyBackground) ?: return@hookAllAfter
-        if (SolidShapes.of(circle.background) != null) {
-            (circle.background.mutate() as? GradientDrawable)?.setColor(FILL)
+        // Two kinds of view come through setViewAttrs (framework GlobalActionsContentItemView):
+        // the actions, whose round icon ImageView (ID_ICON) paints Samsung's coloured circle in its
+        // drawable, and the "Side key settings" button, a raised GradientDrawable with no icon.
+        // Both get live glass behind them, like the quick panel tiles, with the glyph kept on top.
+        val target: View
+        if (icon != null) {
+            if (icon.layerType == View.LAYER_TYPE_SOFTWARE) return@hookAllAfter
+            (icon.drawable?.mutate() as? android.graphics.drawable.LayerDrawable)
+                ?.takeIf { it.numberOfLayers > 1 }?.getDrawable(0)?.alpha = 0
+            if (SolidShapes.of(icon.background) == null) {
+                icon.background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(FILL) }
+            }
+            target = icon
         } else {
-            circle.background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(FILL) }
+            target = root?.let(::withAnyBackground) ?: return@hookAllAfter
+            val shape = SolidShapes.of(target.background) ?: return@hookAllAfter
+            shape.mutate()
+            (target.background as? GradientDrawable ?: shape).setColor(FILL)
         }
-        ViewGlassUnderlay.attach(circle, PrefKeys.POWER_MENU, { GlassConfig.powerMenuActive }, { GlassConfig.powerMenuTint })
-        ViewGlassUnderlay.attachPress(circle) { GlassConfig.powerMenuActive }
+        OneUiLog.once("power.glass.${target.javaClass.simpleName}") { "${target.width}x${target.height} bg=${target.background?.javaClass?.simpleName}" }
+        ViewGlassUnderlay.attach(target, PrefKeys.POWER_MENU, { GlassConfig.powerMenuActive }, { GlassConfig.powerMenuTint })
+        ViewGlassUnderlay.attachPress(target) { GlassConfig.powerMenuActive }
     }
 
     private const val FILL = 0x33FFFFFF

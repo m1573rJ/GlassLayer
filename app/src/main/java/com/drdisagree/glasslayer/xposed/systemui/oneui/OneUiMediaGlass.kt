@@ -62,10 +62,26 @@ object OneUiMediaGlass {
         ViewGlassUnderlay.attach(card, PrefKeys.MEDIA, { GlassConfig.mediaActive }, { GlassConfig.mediaTint }, source = ::shape)
         if (faded.add(card)) {
             card.viewTreeObserver.addOnPreDrawListener {
-                (arts[card] as? android.widget.ImageView)?.imageAlpha = if (GlassConfig.mediaActive) (ART_ALPHA * 255).toInt() else 255
+                val alpha = if (GlassConfig.mediaActive) (ART_ALPHA * 255).toInt() else 255
+                (arts[card] as? android.widget.ImageView)?.imageAlpha = alpha
+                // The report showed the art still at full strength: One UI draws it (or a copy) in
+                // another full-size image of the card too, so fade every card-wide image.
+                fadeWide(card, card, alpha, 0)
                 true
             }
+            card.post { OneUiLog.once("media.tree") { tree(card, 0).joinToString() } }
         }
+    }
+
+    private fun fadeWide(card: View, view: View, alpha: Int, depth: Int) {
+        if (view is android.widget.ImageView && view !== card && view.width >= card.width / 2) view.imageAlpha = alpha
+        if (view is android.view.ViewGroup && depth < 4) for (i in 0 until view.childCount) fadeWide(card, view.getChildAt(i), alpha, depth + 1)
+    }
+
+    private fun tree(view: View, depth: Int): List<String> {
+        val own = listOf("${"-".repeat(depth)}${view.javaClass.simpleName}#${OneUiScan.idName(view)}:${view.width}x${view.height}:${view.background?.javaClass?.simpleName}")
+        if (view !is android.view.ViewGroup || depth >= 4) return own
+        return own + (0 until view.childCount).flatMap { tree(view.getChildAt(it), depth + 1) }
     }
 
     private fun shape(card: View): Drawable {

@@ -16,7 +16,9 @@ internal class ClockFace(
     view: View,
     val active: () -> Boolean = { GlassConfig.lockscreenClockActive },
     /** >0: while the face only moves (scrolling), refresh its refraction at most this often. */
-    val settleMs: Long = 0L
+    val settleMs: Long = 0L,
+    /** Static glass: no refraction, and the effect is not rebuilt when the face only moves. */
+    val static: Boolean = false
 ) : View.OnAttachStateChangeListener, ViewTreeObserver.OnPreDrawListener {
 
     val view = WeakReference(view)

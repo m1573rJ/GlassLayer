@@ -35,6 +35,10 @@ import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.transition.AutoTransition;
+import android.transition.TransitionManager;
+import android.view.ViewGroup;
+import android.view.animation.PathInterpolator;
 
 public class GlassMusicCardView extends FrameLayout {
 
@@ -177,7 +181,11 @@ public class GlassMusicCardView extends FrameLayout {
     private static final int PILL_WIDTH_DP = 226;
     private static final int PILL_HEIGHT_DP = 60;
     private static final int PILL_BOTTOM_DP = 190;
-    private static final int CARD_BOTTOM_DP = 118;
+    private static final int CARD_BOTTOM_DP = 32;
+    // GlassLayer draws real glass (live capture) behind the player; the upstream cover-blur
+    // imitation, sheen and shadow are switched off.
+    private static final boolean LIVE_GLASS = true;
+    private ImageView expandedArt;
     private static final int CARD_SIDE_DP = 16;
     private final LinearLayout pillRow;
     private final LinearLayout colorOsContainer;
@@ -356,6 +364,25 @@ public class GlassMusicCardView extends FrameLayout {
                 dp(38), dp(38), Gravity.END | Gravity.CENTER_VERTICAL
         ));
 
+        // Expanded card in the One UI layout: the cover on top, then title, artist, seek bar and controls.
+        expandedArt = new ImageView(context) {
+            @Override
+            protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+                int w = MeasureSpec.getSize(widthMeasureSpec);
+                setMeasuredDimension(w, w);
+            }
+        };
+        expandedArt.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        expandedArt.setOutlineProvider(new ViewOutlineProvider() {
+            @Override
+            public void getOutline(View view, Outline outline) {
+                outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), dp(22));
+            }
+        });
+        expandedArt.setClipToOutline(true);
+        LinearLayout.LayoutParams artLp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        artLp.bottomMargin = dp(14);
+        colorOsContainer.addView(expandedArt, artLp);
         colorOsContainer.addView(cosTitle);
         colorOsContainer.addView(cosArtist);
         colorOsContainer.addView(cosSeekRow, new LinearLayout.LayoutParams(
@@ -445,6 +472,7 @@ public class GlassMusicCardView extends FrameLayout {
         ));
 
         setOnClickListener(v -> setExpanded(!expanded));
+        if (LIVE_GLASS) PlayerGlass.attach(glassBodyFrame, () -> (float) dp(config.cornerRadiusDp));
         applyConfig(config);
         applyMode();
     }
@@ -452,6 +480,13 @@ public class GlassMusicCardView extends FrameLayout {
     /** Pill (stock Now Bar size and place) or full card. */
     public void setExpanded(boolean expand) {
         if (expanded == expand) return;
+        // Grow from the pill into the card (and back) the way the Now Bar does.
+        if (getParent() instanceof ViewGroup) {
+            AutoTransition t = new AutoTransition();
+            t.setDuration(340);
+            t.setInterpolator(new PathInterpolator(0.2f, 0f, 0f, 1f));
+            TransitionManager.beginDelayedTransition((ViewGroup) getParent(), t);
+        }
         expanded = expand;
         applyMode();
     }
@@ -510,7 +545,7 @@ public class GlassMusicCardView extends FrameLayout {
         this.config = newConfig;
         final float radiusPx = dp(newConfig.cornerRadiusDp);
 
-        setBackground(new OuterGlassShadowDrawable(radiusPx));
+        setBackground(LIVE_GLASS ? null : new OuterGlassShadowDrawable(radiusPx));
 
         glassBodyFrame.setOutlineProvider(new ViewOutlineProvider() {
             @Override
@@ -521,7 +556,7 @@ public class GlassMusicCardView extends FrameLayout {
         glassBodyFrame.setClipToOutline(true);
 
         refreshBlurEngine();
-        glassSheenOverlay.setBackground(new LiquidGlassDrawable(newConfig, radiusPx));
+        glassSheenOverlay.setBackground(LIVE_GLASS ? null : new LiquidGlassDrawable(newConfig, radiusPx));
         invalidate();
     }
 
@@ -888,6 +923,11 @@ public class GlassMusicCardView extends FrameLayout {
     }
 
     private void refreshBlurEngine() {
+        if (LIVE_GLASS) {
+            internalFrostedArtLayer.setVisibility(View.GONE);
+            glassBodyFrame.invalidate();
+            return;
+        }
         final float radiusPx = dp(config.cornerRadiusDp);
         final int blurR = Math.max(18, Math.min(120, config.blurRadius));
         final boolean showInternalArt = currentAlbumArt != null;
@@ -1053,6 +1093,7 @@ public class GlassMusicCardView extends FrameLayout {
         pillPlayPause.setImageDrawable(MediaVectorIcons.playPause(Color.WHITE, isPlaying));
         pillTitle.setText(TextUtils.isEmpty(artist) ? title : title + " \u2022 " + artist);
         pillArt.setImageBitmap(albumArt);
+        expandedArt.setImageBitmap(albumArt);
 
         refreshBlurEngine();
         updateSeekProgress(this.currentPositionMs, this.trackDurationMs);

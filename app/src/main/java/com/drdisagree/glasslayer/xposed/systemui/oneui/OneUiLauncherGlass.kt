@@ -33,6 +33,7 @@ object OneUiLauncherGlass {
     private const val FOLDER_COLOR = "colorbackground"
     private const val FOLDER_BLUR = "blur_background"
     private const val FOLDER_STROKE = "stroke_background"
+    private const val FOLDER_CARD = "folder_fr_view"
     private const val FOLDER_RADIUS_DP = 28f
     private const val POPUP_RADIUS_DP = 26f
     private const val FILL = 0x33808080
@@ -91,6 +92,10 @@ object OneUiLauncherGlass {
             if (id == FOLDER_COLOR) view.alpha = if (GlassConfig.launcherActive) 0f else 1f
             // The launcher has no screen capture, so the card refracts the wallpaper like the icons.
             if (id == FOLDER_BLUR) clearPanel(view, folderRadius(view))
+            // One UI 8.5 open folder: the card is folder_fr_view (a LayerDrawable, see launcher.tree).
+            // It holds the folder's icons, so it gets the glass behind its content (the same as
+            // the drawer buttons) rather than the clear glass, which would turn the icons to glass.
+            if (id == FOLDER_CARD) glass(view, FOLDER_RADIUS_DP * view.resources.displayMetrics.density)
         }
         // Search panels and chips are rounded solid shapes; glass them like the folder card.
         if (view.isShown && view.width > 0 && (finder || view.context.packageName == FINDER)) finderPanel(view)
@@ -99,7 +104,9 @@ object OneUiLauncherGlass {
             OneUiLog.once("launcher.tree.$name") { tree(view, 0).joinToString() }
         }
         if (finder && !inFinder) OneUiLog.once("launcher.finder.$name") { tree(view.parent as? View ?: view, 0).joinToString() }
-        if (name in ICON_VIEWS && view.isShown && view.width > 0) clearGlass(view)
+        // Icons: the same clear glass look without refraction, and not rebuilt while scrolling;
+        // refracting every icon like the search pill lagged.
+        if (name in ICON_VIEWS && view.isShown && view.width > 0) clearGlass(view, static = true)
         if (view is ViewGroup) for (i in 0 until view.childCount) scan(view.getChildAt(i), finder)
     }
 
@@ -137,10 +144,10 @@ object OneUiLauncherGlass {
         clearGlass(view)
     }
 
-    private fun clearGlass(view: View) {
+    private fun clearGlass(view: View, static: Boolean = false) {
         if (!clear.add(view)) return
         OneUiLog.once("launcher.clear.${view.javaClass.simpleName}") { "${view.width}x${view.height} layer=${view.layerType} hw=${view.isHardwareAccelerated}" }
-        LockscreenClockGlass.watch(view, SETTLE_MS) { GlassConfig.launcherActive }
+        LockscreenClockGlass.watch(view, SETTLE_MS, static) { GlassConfig.launcherActive }
     }
 
     // The folder card's corners come from its stroke layer, a rounded GradientDrawable.

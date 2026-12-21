@@ -141,9 +141,14 @@ object LockscreenClockGlass {
     }
 
     /** [active] is the toggle that owns this face: the clock's own, or the power menu's, launcher's... */
-    internal fun watch(view: View, settleMs: Long = 0L, active: () -> Boolean = { GlassConfig.lockscreenClockActive }) {
+    internal fun watch(
+        view: View,
+        settleMs: Long = 0L,
+        static: Boolean = false,
+        active: () -> Boolean = { GlassConfig.lockscreenClockActive }
+    ) {
         if (faces.containsKey(view)) return
-        val face = ClockFace(view, active, settleMs)
+        val face = ClockFace(view, active, settleMs, static)
         faces[view] = face
         view.addOnAttachStateChangeListener(face)
         if (view.isAttachedToWindow) attach(face, view)
@@ -199,7 +204,7 @@ object LockscreenClockGlass {
         val maskChanged = face.needsMask(view.width, view.height, edge, content)
         val sameRest = !maskChanged && face.image === image && face.applied == current &&
             face.appliedDensity == density && face.appliedWidth == view.width && face.appliedHeight == view.height
-        if (sameRest && face.sameMapping(face.wallpaperToView)) return
+        if (sameRest && (face.static || face.sameMapping(face.wallpaperToView))) return
         // Only moved (a scrolling launcher icon): rebuilding the effect every frame for every icon
         // lagged, so refresh at most every settleMs and once more when it stops.
         val now = android.os.SystemClock.uptimeMillis()
@@ -232,7 +237,10 @@ object LockscreenClockGlass {
         val shader = face.shader ?: RuntimeShader(ClockGlassShader.SOURCE)
         ClockEffectGuard.ours {
             view.setRenderEffect(
-                ClockGlassShader.effect(shader, backdrop, mask, short, density, current.refraction, current.reflection, current.rim, current.tint)
+                ClockGlassShader.effect(
+                    shader, backdrop, mask, short, density,
+                    if (face.static) 0f else current.refraction, current.reflection, current.rim, current.tint
+                )
             )
         }
 
