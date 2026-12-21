@@ -141,9 +141,9 @@ object LockscreenClockGlass {
     }
 
     /** [active] is the toggle that owns this face: the clock's own, or the power menu's, launcher's... */
-    internal fun watch(view: View, active: () -> Boolean = { GlassConfig.lockscreenClockActive }) {
+    internal fun watch(view: View, settleMs: Long = 0L, active: () -> Boolean = { GlassConfig.lockscreenClockActive }) {
         if (faces.containsKey(view)) return
-        val face = ClockFace(view, active)
+        val face = ClockFace(view, active, settleMs)
         faces[view] = face
         view.addOnAttachStateChangeListener(face)
         if (view.isAttachedToWindow) attach(face, view)
@@ -197,11 +197,20 @@ object LockscreenClockGlass {
         val short = minOf(view.width, view.height).toFloat()
         val edge = ClockGlassShader.edge(short, density)
         val maskChanged = face.needsMask(view.width, view.height, edge, content)
-        if (!maskChanged && face.image === image && face.applied == current && face.sameMapping(face.wallpaperToView) &&
+        val sameRest = !maskChanged && face.image === image && face.applied == current &&
             face.appliedDensity == density && face.appliedWidth == view.width && face.appliedHeight == view.height
-        ) {
+        if (sameRest && face.sameMapping(face.wallpaperToView)) return
+        // Only moved (a scrolling launcher icon): rebuilding the effect every frame for every icon
+        // lagged, so refresh at most every settleMs and once more when it stops.
+        val now = android.os.SystemClock.uptimeMillis()
+        if (sameRest && face.settleMs > 0 && now - face.mappedAt < face.settleMs) {
+            if (!face.settlePosted) {
+                face.settlePosted = true
+                view.postDelayed({ face.settlePosted = false; view.invalidate() }, face.settleMs)
+            }
             return
         }
+        face.mappedAt = now
 
         val backdrop = face.backdrop?.takeIf { face.image === image }
             ?: BitmapShader(image, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply { filterMode = BitmapShader.FILTER_MODE_LINEAR }

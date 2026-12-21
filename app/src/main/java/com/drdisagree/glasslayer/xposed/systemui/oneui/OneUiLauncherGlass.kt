@@ -26,6 +26,7 @@ object OneUiLauncherGlass {
     // "clear_all"; the drawer search box is "app_search_edit_text_container".
     private const val SEARCH_PILL = "app_search_edit_text_container"
     private val BUTTONS = setOf("more_icon_button", "clear_all", "moreoption")
+    private const val SETTLE_MS = 100L
     private const val FOLDER_COLOR = "colorbackground"
     private const val FOLDER_BLUR = "blur_background"
     private const val FOLDER_STROKE = "stroke_background"
@@ -81,7 +82,7 @@ object OneUiLauncherGlass {
     private fun clearGlass(view: View) {
         if (!clear.add(view)) return
         OneUiLog.once("launcher.clear.${view.javaClass.simpleName}") { "${view.width}x${view.height} layer=${view.layerType} hw=${view.isHardwareAccelerated}" }
-        LockscreenClockGlass.watch(view) { GlassConfig.launcherActive }
+        LockscreenClockGlass.watch(view, SETTLE_MS) { GlassConfig.launcherActive }
     }
 
     // The folder card's corners come from its stroke layer, a rounded GradientDrawable.
