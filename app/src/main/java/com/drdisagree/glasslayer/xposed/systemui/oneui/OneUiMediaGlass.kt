@@ -27,6 +27,7 @@ object OneUiMediaGlass {
     private const val HOLDER = "${SystemUiModule.PACKAGE}.media.SecPlayerViewHolder"
     private const val ART_ALPHA = 0.4f
     private const val FALLBACK_RADIUS_DP = 26f
+    private val faded = Collections.newSetFromMap(WeakHashMap<View, Boolean>())
 
     private val cards = Collections.newSetFromMap(WeakHashMap<View, Boolean>())
     private val arts = WeakHashMap<View, View>()
@@ -55,14 +56,16 @@ object OneUiMediaGlass {
     fun refresh() = cards.toList().forEach(::apply)
 
     private fun apply(card: View) {
-        val active = GlassConfig.mediaActive
-        // Samsung animates the art view's alpha, so fade the image itself instead.
-        (arts[card] as? android.widget.ImageView)?.imageAlpha = if (active) (ART_ALPHA * 255).toInt() else 255
-        if (!active) {
-            ViewGlassUnderlay.detach(card)
-            return
-        }
+        // The card is built when SystemUI starts, often before the glass is available, so it is
+        // always attached and the switch is checked each frame: the glass by its own predicate,
+        // the art fade here (Samsung animates the art view's alpha, so the image itself is faded).
         ViewGlassUnderlay.attach(card, PrefKeys.MEDIA, { GlassConfig.mediaActive }, { GlassConfig.mediaTint }, source = ::shape)
+        if (faded.add(card)) {
+            card.viewTreeObserver.addOnPreDrawListener {
+                (arts[card] as? android.widget.ImageView)?.imageAlpha = if (GlassConfig.mediaActive) (ART_ALPHA * 255).toInt() else 255
+                true
+            }
+        }
     }
 
     private fun shape(card: View): Drawable {
