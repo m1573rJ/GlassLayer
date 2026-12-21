@@ -22,13 +22,15 @@ object AppModule {
         "com.google.android.inputmethod.latin",
         "com.samsung.android.honeyboard",
         "com.sec.android.app.launcher",
-        "com.samsung.android.biometrics.app.setting"
+        "com.samsung.android.biometrics.app.setting",
+        "com.samsung.android.app.galaxyfinder"
     )
 
     private val started = AtomicBoolean(false)
     private val ONLY_INSTALLERS = mapOf(
         "com.sec.android.app.launcher" to setOf("ViewGlassUnderlay", "OneUiLauncherGlass"),
-        "com.samsung.android.biometrics.app.setting" to setOf("OneUiFingerprintGlass")
+        "com.samsung.android.biometrics.app.setting" to setOf("OneUiFingerprintGlass"),
+        "com.samsung.android.app.galaxyfinder" to setOf("ViewGlassUnderlay", "OneUiLauncherGlass")
     )
 
     private val installers: List<Pair<String, () -> Int>> = listOf(

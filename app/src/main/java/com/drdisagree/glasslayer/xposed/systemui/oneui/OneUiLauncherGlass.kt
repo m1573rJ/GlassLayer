@@ -9,6 +9,7 @@ import com.drdisagree.glasslayer.xposed.hook.hookAllAfter
 import com.drdisagree.glasslayer.xposed.systemui.ClockWallpaper
 import com.drdisagree.glasslayer.xposed.systemui.GlassConfig
 import com.drdisagree.glasslayer.xposed.systemui.LockscreenClockGlass
+import com.drdisagree.glasslayer.xposed.systemui.SolidShapes
 import com.drdisagree.glasslayer.xposed.systemui.ViewGlassUnderlay
 import java.util.Collections
 import java.util.WeakHashMap
@@ -20,6 +21,8 @@ import java.util.WeakHashMap
 object OneUiLauncherGlass {
 
     const val PACKAGE = "com.sec.android.app.launcher"
+    // Finder: the search screen (suggested apps, settings topics, recent searches panels).
+    private const val FINDER = "com.samsung.android.app.galaxyfinder"
     // Ids from the One UI Home APK: the top-right button is "more_icon_button"; Recents has
     // "clear_all"; the drawer search box is "app_search_edit_text_container".
     private const val SEARCH_PILL = "app_search_edit_text_container"
@@ -40,7 +43,7 @@ object OneUiLauncherGlass {
     fun install(): Int {
         return Activity::class.java.hookAllAfter("onPostResume") { chain, _ ->
             val activity = chain.thisObject as? Activity ?: return@hookAllAfter
-            if (activity.packageName != PACKAGE) return@hookAllAfter
+            if (activity.packageName != PACKAGE && activity.packageName != FINDER) return@hookAllAfter
             ClockWallpaper.preferHome = true
             val decor = activity.window?.decorView ?: return@hookAllAfter
             if (!watched.add(decor)) return@hookAllAfter
@@ -64,8 +67,22 @@ object OneUiLauncherGlass {
             if (id == FOLDER_COLOR) view.alpha = if (GlassConfig.launcherActive) 0f else 1f
             if (id == FOLDER_BLUR) glass(view, folderRadius(view))
         }
+        // Search panels and chips are rounded solid shapes; glass them like the folder card.
+        if (view.isShown && view.width > 0 && view.context.packageName == FINDER) finderPanel(view)
         if (view.javaClass.simpleName in ICON_VIEWS && view.isShown && view.width > 0) clearGlass(view)
         if (view is ViewGroup) for (i in 0 until view.childCount) scan(view.getChildAt(i))
+    }
+
+    private fun finderPanel(view: View) {
+        if (view in glassed) return glass(view, shapes[view]?.cornerRadius)
+        val shape = SolidShapes.of(view.background)
+        OneUiLog.once("finder.bg.${view.background?.javaClass?.simpleName}.${idName(view)}") {
+            "${view.javaClass.simpleName} ${view.width}x${view.height} shape=${shape != null} r=${shape?.cornerRadius}"
+        }
+        // Square shapes are window and list backgrounds, not panels.
+        val radius = runCatching { shape?.cornerRadius }.getOrNull() ?: return
+        if (radius <= 0f) return
+        glass(view, radius)
     }
 
     private fun clearGlass(view: View) {
