@@ -60,7 +60,8 @@ object SystemUiModule {
         "OneUiMediaGlass" to OneUiMediaGlass::install,
         "OneUiShelfGlass" to OneUiShelfGlass::install,
         "OneUiChipGlass" to OneUiChipGlass::install,
-        "OneUiChargerGlass" to OneUiChargerGlass::install
+        "OneUiChargerGlass" to OneUiChargerGlass::install,
+        "GlassPlayer" to com.drdisagree.glasslayer.xposed.systemui.oneui.player.GlassPlayer::installAll
     )
 
     private val refreshers: List<() -> Unit> = listOf(
