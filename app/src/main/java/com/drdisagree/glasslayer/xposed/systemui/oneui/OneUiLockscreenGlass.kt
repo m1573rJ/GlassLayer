@@ -31,6 +31,7 @@ object OneUiLockscreenGlass {
     private const val CLOCK_BASE = "com.samsung.android.uniform.widget.clock.AbsClockView"
     private const val TIME_AREA = "common_time_area"
     private const val CLOCK_WINDOW = "FaceWidget"
+    private const val SHORTCUT_BLUR_WINDOW = "LockscreenShortcutBlur"
     private const val DATE_BLOCK = "common_time_date_container"
     private val SIDE_KEYS = listOf("delete_button", "emergency_call_button_flex")
     private const val ENTER_KEY = "key_enter_text"
@@ -42,7 +43,9 @@ object OneUiLockscreenGlass {
         var hooks = 0
         hooks += HookEnv.findClass(SHORTCUT).hookAllAfter("onLayout") { chain, _ ->
             val view = chain.thisObject as? View ?: return@hookAllAfter
-            OneUiLog.once("lock.shortcut")
+            OneUiLog.once("lock.shortcut") { "paints=${circlePaints(view).map { it.first }}" }
+            // Samsung paints its own circle in onDraw over the glass; hide that paint, keep the icon.
+            if (GlassConfig.lockscreenShortcutsActive) circlePaints(view).forEach { it.second.alpha = 0 }
             ViewGlassUnderlay.attach(
                 view, PrefKeys.LOCKSCREEN_SHORTCUTS, { GlassConfig.lockscreenShortcutsActive }, { GlassConfig.lockscreenShortcutTint },
                 source = ::oval
@@ -94,6 +97,11 @@ object OneUiLockscreenGlass {
             val title = (chain.args.getOrNull(1) as? android.view.WindowManager.LayoutParams)?.title?.toString() ?: "?"
             // Reports showed the expanded clock in "FaceWidgetDashBoard"; skip the other windows
             // (shade, volume, status bar...) so they aren't walked on every layout.
+            // Samsung's frosted circles behind the shortcuts live in their own window; the glass replaces them.
+            if (title.contains(SHORTCUT_BLUR_WINDOW)) {
+                root.viewTreeObserver.addOnPreDrawListener { root.alpha = if (GlassConfig.lockscreenShortcutsActive) 0f else 1f; true }
+                OneUiLog.once("lock.shortcut.blur") { "root=${root.javaClass.simpleName}" }
+            }
             if (!title.contains(CLOCK_WINDOW, ignoreCase = true)) return@hookAllAfter
             root.viewTreeObserver.addOnGlobalLayoutListener { OneUiScan.later(root) {
                 val before = clocks.size
@@ -104,6 +112,13 @@ object OneUiLockscreenGlass {
         }
         return hooks
     }
+
+    private fun circlePaints(view: View): List<Pair<String, android.graphics.Paint>> =
+        generateSequence<Class<*>>(view.javaClass) { it.superclass }.takeWhile { it != View::class.java }
+            .flatMap { it.declaredFields.asSequence() }
+            .filter { it.type == android.graphics.Paint::class.java && it.name.contains("circle", ignoreCase = true) }
+            .mapNotNull { f -> runCatching { f.isAccessible = true; (f.get(view) as? android.graphics.Paint)?.let { f.name to it } }.getOrNull() }
+            .toList()
 
     // Wide keys (a text "Emergency call") get a capsule instead of a stretched oval.
     private fun glassPill(view: View) {
