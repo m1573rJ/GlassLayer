@@ -147,6 +147,9 @@ object NotificationGlass {
                 (!onKeyguard || GlassConfig.lockscreenNotificationsActive) &&
                 view.field("mExpandAnimationRunning") != true
         val active = enabled && !stockHidden && !expandedGroup
+        if (pinned) com.drdisagree.glasslayer.xposed.systemui.oneui.OneUiLog.once("headsup") {
+            "enabled=$enabled hidden=$stockHidden alpha=$drawableAlpha w=$actualWidth window=${view.rootView.javaClass.simpleName} keyguard=$onKeyguard"
+        }
 
         val colorLayer = background.notificationColorLayer() as? GradientDrawable
 

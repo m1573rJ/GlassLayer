@@ -52,8 +52,12 @@ object UnlockRipple {
         hooks += HookEnv.findClass(STATE_CONTROLLER).hookAllAfter("notifyKeyguardGoingAway") { chain, _ ->
             if (chain.args.firstOrNull() == true) mainHandler.post { Guard.run(TAG_START, Unit) { start() } }
         }
-        hooks += HookEnv.findClass(UPDATE_MONITOR).hookAllAfter("onFingerprintAuthenticated") { _, _ ->
-            fingerprintAt = SystemClock.uptimeMillis()
+        // Either name can carry a fingerprint unlock; if the one One UI uses is missed, the ripple
+        // falls back to the last touch or the screen centre (the "wrong place" reports).
+        listOf("onFingerprintAuthenticated", "handleFingerprintAuthenticated").forEach { name ->
+            hooks += HookEnv.findClass(UPDATE_MONITOR).hookAllAfter(name) { _, _ ->
+                fingerprintAt = SystemClock.uptimeMillis()
+            }
         }
         hooks += HookEnv.findClass(AUTH_RIPPLE_VIEW).hookAll("onDraw") { chain ->
             if (mutesStock()) null else chain.proceed()
@@ -87,7 +91,10 @@ object UnlockRipple {
         if (now - startedAt < DEDUPE_MS) return
         startedAt = now
         val context = HostApplication.get() ?: return
-        RippleOverlay.play(context, origin(context), DURATION_SCALE)
+        val point = origin(context)
+        // Diagnostic: which source placed the ripple, so a wrong spot can be traced in the report.
+        HookEnv.log("UnlockRipple origin=${point.x.toInt()},${point.y.toInt()} fpAge=${now - fingerprintAt} touchAge=${now - touchAt}")
+        RippleOverlay.play(context, point, DURATION_SCALE)
     }
 
     private fun origin(context: Context): PointF {
