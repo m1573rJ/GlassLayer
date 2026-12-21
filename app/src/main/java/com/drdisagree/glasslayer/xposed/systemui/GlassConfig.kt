@@ -180,6 +180,7 @@ object GlassConfig {
         private set
     var installerDialogTint = PrefKeys.DEFAULT_INSTALLER_DIALOG_TINT / 100f
     var keyboard = PrefKeys.DEFAULT_MODULE
+    var launcher = PrefKeys.DEFAULT_MODULE
     var keyboardTint = PrefKeys.DEFAULT_KEYBOARD_TINT / 100f
     var keyboardKeyTint = PrefKeys.DEFAULT_KEYBOARD_KEY_TINT / 100f
     var keyboardAccentTint = PrefKeys.DEFAULT_KEYBOARD_ACCENT_TINT / 100f
@@ -280,6 +281,9 @@ object GlassConfig {
 
     val keyboardActive: Boolean
         get() = enabled && keyboard
+
+    val launcherActive: Boolean
+        get() = enabled && launcher
 
     val glassAvailable: Boolean
         get() = liveGlass && isActive
@@ -401,6 +405,7 @@ object GlassConfig {
         installerDialogs = ModulePrefs.boolean(PrefKeys.INSTALLER_DIALOGS, PrefKeys.DEFAULT_MODULE)
         installerDialogTint = tint(PrefKeys.INSTALLER_DIALOG_TINT, PrefKeys.DEFAULT_INSTALLER_DIALOG_TINT)
         keyboard = ModulePrefs.boolean(PrefKeys.KEYBOARD, PrefKeys.DEFAULT_MODULE)
+        launcher = ModulePrefs.boolean(PrefKeys.LAUNCHER, PrefKeys.DEFAULT_MODULE)
         keyboardTint = tint(PrefKeys.KEYBOARD_TINT, PrefKeys.DEFAULT_KEYBOARD_TINT)
         keyboardKeyTint = tint(PrefKeys.KEYBOARD_KEY_TINT, PrefKeys.DEFAULT_KEYBOARD_KEY_TINT)
         keyboardAccentTint = tint(PrefKeys.KEYBOARD_ACCENT_TINT, PrefKeys.DEFAULT_KEYBOARD_ACCENT_TINT)

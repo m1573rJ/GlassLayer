@@ -281,6 +281,15 @@ enum class GlassPage(
         true,
         listOf(GlassLevel.KEYBOARD_TINT, GlassLevel.KEYBOARD_KEY_TINT, GlassLevel.KEYBOARD_ACCENT_TINT),
         listOf(StyleParam.BLUR_RADIUS, StyleParam.REFLECTION, StyleParam.RIM)
+    ),
+    LAUNCHER(
+        R.string.mod_launcher,
+        R.string.page_launcher_title,
+        R.string.mod_launcher_summary,
+        GlassToggle.LAUNCHER,
+        null,
+        false,
+        emptyList()
     );
 
     val hasSettings: Boolean

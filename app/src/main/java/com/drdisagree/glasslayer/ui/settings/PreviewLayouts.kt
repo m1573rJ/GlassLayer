@@ -40,6 +40,7 @@ internal object PreviewLayouts {
         GlassPage.SETTINGS_CARDS -> settingsCards()
         GlassPage.INSTALLER_DIALOGS -> listOf(piece(30, 14, 240, 144, round(28), tint = 0))
         GlassPage.KEYBOARD -> keyboard()
+        GlassPage.LAUNCHER -> listOf(piece(30, 14, 240, 144, round(28), tint = 0))
         else -> listOf(piece(40, 38, 220, 96, round(30), tint = 0))
     }
 

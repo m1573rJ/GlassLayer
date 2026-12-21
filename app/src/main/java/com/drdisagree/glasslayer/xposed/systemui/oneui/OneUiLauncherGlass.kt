@@ -45,7 +45,7 @@ object OneUiLauncherGlass {
         val guard = runCatching {
             View::class.java.getDeclaredMethod("setRenderEffect", android.graphics.RenderEffect::class.java).intercept { chain ->
                 val view = chain.thisObject as? View
-                if (view != null && view in clear && !ClockEffectGuard.applying && GlassConfig.buttonsActive) null else chain.proceed()
+                if (view != null && view in clear && !ClockEffectGuard.applying && GlassConfig.launcherActive) null else chain.proceed()
             }
         }.getOrNull()
         return (if (guard != null) 1 else 0) + Activity::class.java.hookAllAfter("onPostResume") { chain, _ ->
@@ -71,7 +71,7 @@ object OneUiLauncherGlass {
             // wallpaper, the way the lock screen clock does: clear glass shapes, like iOS clear icons.
             if (id == SEARCH_PILL) clearGlass(view)
             // Open folder popup: hide Samsung's colour layer and glass the blur layer as the card.
-            if (id == FOLDER_COLOR) view.alpha = if (GlassConfig.buttonsActive) 0f else 1f
+            if (id == FOLDER_COLOR) view.alpha = if (GlassConfig.launcherActive) 0f else 1f
             if (id == FOLDER_BLUR) glass(view, folderRadius(view))
         }
         if (view.javaClass.simpleName in ICON_VIEWS && view.isShown && view.width > 0) clearGlass(view)
@@ -81,7 +81,7 @@ object OneUiLauncherGlass {
     private fun clearGlass(view: View) {
         if (!clear.add(view)) return
         OneUiLog.once("launcher.clear.${view.javaClass.simpleName}") { "${view.width}x${view.height} layer=${view.layerType} hw=${view.isHardwareAccelerated}" }
-        LockscreenClockGlass.watch(view) { GlassConfig.buttonsActive }
+        LockscreenClockGlass.watch(view) { GlassConfig.launcherActive }
     }
 
     // The folder card's corners come from its stroke layer, a rounded GradientDrawable.
@@ -93,12 +93,12 @@ object OneUiLauncherGlass {
     }
 
     private fun glass(view: View, radius: Float? = null) {
-        if (!GlassConfig.buttonsActive) return
+        if (!GlassConfig.launcherActive) return
         val shape = shape(view).apply { if (radius != null) cornerRadius = radius }
         if (view.background !== shape) view.background = shape
         if (!glassed.add(view)) return
-        ViewGlassUnderlay.attach(view, PrefKeys.BUTTONS, { GlassConfig.buttonsActive }, { GlassConfig.buttonTint })
-        ViewGlassUnderlay.attachPress(view) { GlassConfig.buttonsActive }
+        ViewGlassUnderlay.attach(view, PrefKeys.BUTTONS, { GlassConfig.launcherActive }, { GlassConfig.buttonTint })
+        ViewGlassUnderlay.attachPress(view) { GlassConfig.launcherActive }
     }
 
     private fun shape(view: View): GradientDrawable = shapes.getOrPut(view) { GradientDrawable().apply { setColor(FILL) } }

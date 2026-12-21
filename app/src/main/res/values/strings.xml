@@ -189,6 +189,9 @@
     <string name="mod_keyboard">Keyboard</string>
     <string name="mod_keyboard_summary">Glass Gboard keys and panel</string>
     <string name="page_keyboard_title">Keyboard</string>
+    <string name="mod_launcher">One UI Home</string>
+    <string name="mod_launcher_summary">Glass icons, folders, drawer search and Recents</string>
+    <string name="page_launcher_title">One UI Home</string>
     <string name="level_keyboard_tint">Panel tint</string>
     <string name="level_keyboard_key_tint">Key tint</string>
     <string name="level_keyboard_accent_tint">Accent key tint</string>
