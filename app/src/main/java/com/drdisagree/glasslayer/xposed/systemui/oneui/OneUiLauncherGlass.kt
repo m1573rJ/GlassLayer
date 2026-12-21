@@ -32,6 +32,7 @@ object OneUiLauncherGlass {
     private const val FOLDER_STROKE = "stroke_background"
     private const val FOLDER_RADIUS_DP = 28f
     private const val FILL = 0x33808080
+    private const val PLATE = 0xFF808080.toInt()
 
     private val watched = Collections.newSetFromMap(WeakHashMap<View, Boolean>())
     private val glassed = Collections.newSetFromMap(WeakHashMap<View, Boolean>())
@@ -39,6 +40,7 @@ object OneUiLauncherGlass {
     private val ICON_VIEWS = setOf("IconViewImpl", "FolderIconViewImpl")
     private val idNames = HashMap<Int, String?>()
     private val shapes = WeakHashMap<View, GradientDrawable>()
+    private val plates = WeakHashMap<View, GradientDrawable>()
 
     fun install(): Int {
         return Activity::class.java.hookAllAfter("onPostResume") { chain, _ ->
@@ -65,7 +67,8 @@ object OneUiLauncherGlass {
             if (id == SEARCH_PILL) clearGlass(view)
             // Open folder popup: hide Samsung's colour layer and glass the blur layer as the card.
             if (id == FOLDER_COLOR) view.alpha = if (GlassConfig.launcherActive) 0f else 1f
-            if (id == FOLDER_BLUR) glass(view, folderRadius(view))
+            // The launcher has no screen capture, so the card refracts the wallpaper like the icons.
+            if (id == FOLDER_BLUR) clearPanel(view, folderRadius(view))
         }
         // Search panels and chips are rounded solid shapes; glass them like the folder card.
         if (view.isShown && view.width > 0 && view.context.packageName == FINDER) finderPanel(view)
@@ -83,6 +86,15 @@ object OneUiLauncherGlass {
         val radius = runCatching { shape?.cornerRadius }.getOrNull() ?: return
         if (radius <= 0f) return
         glass(view, radius)
+    }
+
+    // Clear glass takes its shape from the view's alpha, so the card gets an opaque rounded plate.
+    private fun clearPanel(view: View, radius: Float) {
+        if (!GlassConfig.launcherActive) return
+        val plate = plates.getOrPut(view) { GradientDrawable().apply { setColor(PLATE) } }.apply { cornerRadius = radius }
+        if (view.background !== plate) view.background = plate
+        OneUiLog.once("launcher.folder") { "${view.width}x${view.height} r=$radius" }
+        clearGlass(view)
     }
 
     private fun clearGlass(view: View) {
