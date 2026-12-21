@@ -12,7 +12,7 @@ import com.drdisagree.glasslayer.xposed.glass.ClockMasks
 import java.lang.ref.WeakReference
 import kotlin.math.abs
 
-internal class ClockFace(view: View) : View.OnAttachStateChangeListener, ViewTreeObserver.OnPreDrawListener {
+internal class ClockFace(view: View, val active: () -> Boolean = { GlassConfig.lockscreenClockActive }) : View.OnAttachStateChangeListener, ViewTreeObserver.OnPreDrawListener {
 
     val view = WeakReference(view)
     var observer: ViewTreeObserver? = null

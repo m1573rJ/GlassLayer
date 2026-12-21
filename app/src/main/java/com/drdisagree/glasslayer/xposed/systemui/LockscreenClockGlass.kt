@@ -140,9 +140,10 @@ object LockscreenClockGlass {
         found.clear()
     }
 
-    internal fun watch(view: View) {
+    /** [active] is the toggle that owns this face: the clock's own, or the power menu's, launcher's... */
+    internal fun watch(view: View, active: () -> Boolean = { GlassConfig.lockscreenClockActive }) {
         if (faces.containsKey(view)) return
-        val face = ClockFace(view)
+        val face = ClockFace(view, active)
         faces[view] = face
         view.addOnAttachStateChangeListener(face)
         if (view.isAttachedToWindow) attach(face, view)
@@ -174,7 +175,7 @@ object LockscreenClockGlass {
         if (face.unsupported) return
         val current = settings ?: readSettings().also { settings = it }
         val display = view.display
-        if (!GlassConfig.lockscreenClockActive || !userActive || display == null ||
+        if (!face.active() || !userActive || display == null ||
             display.state != Display.STATE_ON || display.displayId != Display.DEFAULT_DISPLAY ||
             !view.isShown || view.width == 0 || view.height == 0 || !view.isHardwareAccelerated
         ) {

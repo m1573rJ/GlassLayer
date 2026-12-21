@@ -33,7 +33,7 @@ object OneUiPowerMenuGlass {
             ?.takeIf { it.numberOfLayers > 1 }?.getDrawable(0) ?: target.background?.mutate()
         plate?.colorFilter = android.graphics.PorterDuffColorFilter(android.graphics.Color.WHITE, android.graphics.PorterDuff.Mode.SRC_IN)
         plate?.alpha = PLATE_ALPHA
-        com.drdisagree.glasslayer.xposed.systemui.LockscreenClockGlass.watch(target)
+        com.drdisagree.glasslayer.xposed.systemui.LockscreenClockGlass.watch(target) { GlassConfig.powerMenuActive }
     }
 
     private const val PLATE_ALPHA = 64

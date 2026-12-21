@@ -45,7 +45,7 @@ object OneUiLauncherGlass {
         val guard = runCatching {
             View::class.java.getDeclaredMethod("setRenderEffect", android.graphics.RenderEffect::class.java).intercept { chain ->
                 val view = chain.thisObject as? View
-                if (view != null && view in clear && !ClockEffectGuard.applying && GlassConfig.lockscreenClockActive) null else chain.proceed()
+                if (view != null && view in clear && !ClockEffectGuard.applying && GlassConfig.buttonsActive) null else chain.proceed()
             }
         }.getOrNull()
         return (if (guard != null) 1 else 0) + Activity::class.java.hookAllAfter("onPostResume") { chain, _ ->
@@ -81,7 +81,7 @@ object OneUiLauncherGlass {
     private fun clearGlass(view: View) {
         if (!clear.add(view)) return
         OneUiLog.once("launcher.clear.${view.javaClass.simpleName}") { "${view.width}x${view.height} layer=${view.layerType} hw=${view.isHardwareAccelerated}" }
-        LockscreenClockGlass.watch(view)
+        LockscreenClockGlass.watch(view) { GlassConfig.buttonsActive }
     }
 
     // The folder card's corners come from its stroke layer, a rounded GradientDrawable.
