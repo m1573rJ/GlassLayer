@@ -44,6 +44,19 @@ object DialogGlass {
                 wrapTree(root, root)
             }
         }
+        // One UI's own SystemUI dialogs (PopupUI, battery, volume warnings...) are plain AlertDialogs,
+        // not SystemUIDialog; catch any dialog started in SystemUI that the first hook didn't take.
+        hooks += Dialog::class.java.hookAllAfter("onStart") { chain, _ ->
+            val dialog = chain.thisObject as? Dialog ?: return@hookAllAfter
+            if (HookEnv.findClass(SYSTEM_UI_DIALOG)?.isInstance(dialog) == true) return@hookAllAfter
+            if (dialog.javaClass.name.startsWith(POWER_MENU_PACKAGE) || VolumePanelGlass.owns(dialog)) return@hookAllAfter
+            if (dialog.javaClass.name.contains("globalactions", ignoreCase = true)) return@hookAllAfter
+            val root = dialog.window?.decorView ?: return@hookAllAfter
+            Guard.run("DialogGlass.oneui", Unit) {
+                watch(root)
+                wrapTree(root, root)
+            }
+        }
         hooks += HookEnv.findClass(BASE_SLIDER).hookAllBefore("onDraw") { chain ->
             val view = chain.thisObject as? View ?: return@hookAllBefore
             val state = sliders[view] ?: return@hookAllBefore
